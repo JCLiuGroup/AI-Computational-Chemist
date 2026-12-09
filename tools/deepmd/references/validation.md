@@ -2,26 +2,33 @@
 
 > Load this when: reading `lcurve.out`, interpreting `dp test`, deciding if a DP model may drive production DPMD, or setting model-deviation thresholds.
 
-## Minimum validation gates
+## Evidence for the intended use
 
-| Gate | What to check |
+Decide what the model must predict and over which domain, then choose checks that
+probe those demands. Count frames, but judge data adequacy from independent coverage,
+useful held-out errors, and target physics. There is no universal label-count minimum:
+more correlated frames from one basin do not establish transfer to new environments.
+
+| Evidence | Practical check |
 |---|---|
-| Held-out regression | `dp test` on data not used for training; report energy RMSE per atom and force RMSE, and keep detail files for parity plots. |
-| Dataset size | By default, at least `10000` filtered DFT-labeled frames before the first production split/training; smaller sets are pilot/exception cases unless explicitly justified. |
-| Learning curve | `lcurve.out` training and validation errors both converge; large train/validation gap means overfitting; plot energy, force, and learning-rate traces. |
-| Parity/residual plots | Held-out energy parity, force parity, and force residual histogram show no systematic curvature, source-specific bias, or high-temperature-only failure. |
-| Physics checks | lattice/volume, a known defect/adsorption/reaction energy, diffusion trend, or barrier vs DFT for the target system. |
-| MD stability | short NVE or weakly thermostatted run has no atom loss, unphysical chemistry, or severe energy drift. |
-| In-distribution monitor | Optional 4-model DeePMD committee force model deviation when active learning or high-risk extrapolation is requested. |
-| Dataset coverage map | Required before DPMD handoff/report use: make a descriptor PCA over all compatible DFT `train`, `val`, and `test` frames to inspect split coverage and duplicates, not to claim accuracy. |
+| Target-domain coverage | Compositions, phases, defects/interfaces, volume/strain, temperatures, and relevant migration/reaction events are represented. Record source diversity and temporal correlation, not just total frames. |
+| Independent held-out regression | Run `dp test` outside training data. Use source/trajectory/group or blocked splits for correlated samples; reserve a final test set independent of tuning. |
+| Learning curve | Inspect training/validation energy and force errors versus step and learning rate. A large gap can reflect overfitting or a distribution shift; inspect sources before choosing a fix. |
+| Subgroup errors and residuals | Report energy per atom, force errors, bias, and important error tails by useful phase, species, temperature, source, or event subgroup. A global average can hide a small but decisive failure population. |
+| Target-observable physics | Compare relevant DFT references: lattice/volume or equation of state, defect/adsorption/reaction energies, migration barriers, or overlapping AIMD structural/transport trends. Choose checks tied to the intended claim. |
+| Deployment stability | Test the actual frozen/compressed model in short NVE or weakly thermostatted runs across the intended conditions. Inspect energy drift, structure/chemistry, volume/pressure, and atom loss; separate timestep/interface problems from potential errors. |
+| Optional coverage map | Descriptor PCA can suggest missing regions or suspicious split overlap. Check provenance and duplicates directly; a 2D map proves neither accuracy nor split independence. |
+| Optional extrapolation monitor | A DeePMD committee can help select new labels in active learning or high-risk exploration; low model deviation is not proof of correctness. |
 
 Regression starting points:
 
-- Energy RMSE: target roughly `1-5 meV/atom` for demanding production work.
-- Force RMSE: target roughly `50-100 meV/A`; stiffer/reactive systems may need tighter checks.
-- Parity plots: no systematic curvature, phase-specific bias, or high-temperature-only failure.
+- Energy RMSE: roughly `1-5 meV/atom` can be a useful target for demanding work.
+- Force RMSE: roughly `50-100 meV/A` is a starting range; calibrate to the force scale and observable.
+- Parity/residual plots: look for systematic curvature, phase-specific bias, high-temperature failures, and event-specific outliers.
 
-These are not universal pass/fail laws. The real criterion is whether the model reproduces the DFT-level observable the project needs.
+These are not universal pass/fail laws. The real criterion is whether the model
+reproduces the DFT-level observable with useful accuracy in the stated domain. Short
+stable trajectories alone cannot establish rare-event fidelity or converged transport.
 
 ## Reading `lcurve.out`
 
@@ -50,60 +57,26 @@ dp test -m graph.pb -s ./test_data -n 0 -d detail_file
 
 Report:
 
-- model path and whether compressed.
-- total filtered DFT-labeled frame count before splitting; flag anything below `10000`
-  as pilot/exception unless there is a documented special reason.
-- test data path, frame count, compositions, and temperature/structure coverage.
-- `Energy RMSE/Natoms` in eV/atom or meV/atom.
-- `Force RMSE` in eV/A.
+- model path/version and whether compressed; test the model actually deployed.
+- raw and filtered DFT-labeled counts by source and split, with trajectory/grouping,
+  stride, and split policy so temporal correlation and leakage can be assessed.
+- test data paths, frame counts, compositions, and temperature/structure/event coverage.
+- `Energy RMSE/Natoms` in eV/atom or meV/atom and `Force RMSE` in eV/A.
 - virial RMSE if pressure/stress is part of the target.
+- errors, bias, and relevant tails by useful subgroup, with subgroup counts; compare
+  important relative energies/barriers rather than relying only on total-energy RMSE.
 
-Use a true test set for final claims. Validation data can guide model selection; test data is for final evaluation.
+Keep detail files traceable to each source/system; use distinct detail prefixes when
+running separate tests. Validation data can guide model selection; a true final test
+set stays out of training, tuning, and data selection. If test results or a test PCA
+map drive another revision, treat them as development evidence and reserve fresh
+independent evidence for the final evaluation.
 
-## Automatic QA verdict for DPMD handoff
+## Scientific readiness and provenance
 
-A DP model is not ready for LAMMPS DPMD handoff or report use until the fixed chain QA
-package exists and the automatic verdict has been written. This is a machine check in
-the DeepMD chain, not an interactive stop after every figure:
+State the model's supported domain, held-out subgroup performance, target-observable physics/stability evidence, and remaining limitations directly. Use an exploratory or limited-use label whenever key physical evidence is missing, not simply because a dataset is small or an optional plot is absent. Conversely, clean learning curves and parity plots do not rescue poor physics, leakage-contaminated splits, or stale-model evaluation (always verify that the frozen/compressed model tested and deployed matches the intended trained checkpoint).
 
-- `deepmd_lcurve_energy_force_lr.png` from `lcurve.out`.
-- `deepmd_dp_test_energy_parity.png` from held-out `dp test -d` detail files.
-- `deepmd_dp_test_force_parity.png` from held-out `dp test -d` detail files.
-- `deepmd_dp_test_force_residual_hist.png` from held-out `dp test -d` detail files.
-- `deepmd_descriptor_pca_dft_all.png` from all compatible DFT `train`, `val`, and
-  `test` split frames.
-- `postprocess_summary.json` and `deepmd_descriptor_pca_dft_all/summary.json` with
-  model path, dataset paths, frame counts, type_map, plotted files, exclusions, and
-  interpretation limits.
-
-Run the default chain after the DFT labels are converted/split:
-
-```bash
-python tools/deepmd/scripts/run_deepmd_chain.py --run-dir <run> --data-root data
-```
-
-Use the individual helpers only to rerun or debug one part of the chain:
-
-```bash
-uv run tools/deepmd/scripts/plot_deepmd_postprocess.py --work-dir <run> --detail-prefix detail_file
-uv run tools/deepmd/scripts/deepmd_descriptor_pca.py --model <graph.pb> --data-root <data-root>
-uv run tools/deepmd/scripts/check_deepmd_qa.py --project-root .
-```
-
-The descriptor PCA scope is DFT labels only by default: every compatible frame in
-`train`, `val`, and `test`. If the model/type_map cannot evaluate a subset, split the
-PCA by compatible type_map and list the excluded data in the summary. Optional DPMD
-trajectory overlays are useful after production runs, but they do not replace the
-DFT-all coverage map.
-
-Missing diagnostics or a failed QA verdict give the model a `pilot/incomplete`
-**maturity verdict**, not a workflow status, unless the user records an explicit
-waiver. In `.research/`, keep the model artifact `draft` while remediation is open or
-mark it `rejected` when abandoned; use legal task states such as `blocked` or `failed`.
-Never persist `pilot` or `incomplete` in a task/artifact `status` field. A passing QA
-package may support artifact status `validated`, but it still does not prove scientific
-validity or acceptance; it only clears the fixed DeepMD regression and coverage
-diagnostics.
+When plotting `lcurve.out`, read column names from the header line rather than assuming a fixed column count (DeePMD omits validation columns when no validation set is configured and adds virial columns when virial loss is enabled). Keep model paths, label DFT settings, split provenance, test commands, and failure cases alongside the diagnostics.
 
 ## Model Deviation
 
@@ -130,10 +103,8 @@ DP-GEN-style force-deviation starting points:
 
 Tune thresholds for the chemistry, force scale, temperature, and target observable. A high-deviation frame is not scientific data; it is a candidate for labeling and retraining.
 
-Default non-committee validation should still include the fixed QA package above, errors
-split by data source/temperature/model family where possible, short DPMD stability
-checks, and a small number of overlapping AIMD-vs-DPMD structural comparisons such as
-RDF, coordination, diffusion trend, or representative local environments.
+Without a committee, assess held-out errors by source/temperature/model family and
+important event subsets, short DPMD stability, and relevant physics comparisons. A few overlapping AIMD-vs-DPMD comparisons of RDF, coordination, diffusion trend, or local environments help test the intended use; neither a committee nor a coverage map replaces this evidence.
 
 ## Diffusive/Transport DPMD Checks
 

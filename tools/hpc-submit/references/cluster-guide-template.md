@@ -53,7 +53,7 @@
 - Conda/mamba/uv/Python recipe:
 - Agent may create environments: yes/no
 - Package index / channel mirror (region-specific): e.g. `UV_DEFAULT_INDEX` for a PyPI mirror, or `.condarc` channels for a conda-forge mirror — fill the actual URLs your site uses (kept here, never in the repo)
-- Provider for helper-script deps (pymatgen/rdkit/ovito/…): default `uv run` (point at a PyPI mirror if needed); fall back to a prepared conda/mamba env (conda-forge mirror) — notably for ovito (conda-blessed, its own channel) or when uv/PyPI is blocked
+- Provider for Python scientific deps (ase/pymatgen/rdkit/ovito/…): preferred conda/mamba env or venv with its `python` path (conda-forge mirror; ovito has its own channel); optional `uv` cache policy if `uv` is installed
 - Proxy/offline package install constraints:
 
 ## Computational Codes

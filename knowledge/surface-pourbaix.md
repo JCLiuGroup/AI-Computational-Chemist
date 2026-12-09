@@ -173,7 +173,7 @@ Versus RHE they are 0 and 1.229 V. Plot these as contextual overlays, not as pha
 6. Report candidates that never reach the lower envelope; do not silently delete them.
 7. Repeat near important boundaries with plausible energy perturbations or confidence intervals. A crisp color boundary is not evidence of sub-0.01 eV certainty.
 
-The helper `tools/vasp/scripts/surface_pourbaix.py` performs this lower-envelope and sign-audit step for CHE surface states plus bare-ion dissolution channels. It does not replace reaction balancing or aqueous-speciation software.
+Implement this lower-envelope and sign-audit step in a short, auditable Python script (e.g., over the CSV energy ledger) and cross-check every analytic phase boundary against the grid. This does not replace reaction balancing or aqueous-speciation software.
 
 ## Interpretation limits
 

@@ -7,7 +7,7 @@
 - **Gaussian keyword reference** — https://gaussian.com/keywords/ — authoritative syntax and options for `Opt`, `Freq`, `SCF`, `IRC`, `SCRF`, `TD`, `Gen/GenECP`, `Counterpoise`, `Pop`, `NMR`, `Polar`, etc.
 - **Gaussian 16 documentation / capabilities** — https://gaussian.com/gaussian16/ — version capabilities, release notes, parallel/GPU notes, utility programs.
 - **Gaussian citation page** — https://gaussian.com/citation/ — cite the exact revision used; also cite method papers when the calculation type requires it.
-- **Gaussian utilities** — `formchk`, `chkchk`, `cubegen`, `cubman`, `freqchk`, `newzmat`; see local `properties-utilities.md` before using them.
+- **Gaussian utilities & Multiwfn** — `formchk`, `chkchk`, `cubegen`, `cubman`, `freqchk`, `newzmat`, and Multiwfn handoff; see local `postprocessing-multiwfn.md` before using them.
 - **Basis Set Exchange** — https://www.basissetexchange.org/ — source for custom `Gen`/`GenECP` basis and ECP blocks. Record basis source/version when pasted.
 
 ## Sobereva practitioner references

@@ -46,19 +46,16 @@ the range appropriate to the task and record convergence reasons for denser mesh
 slabs, an explicit Γ-centered KPOINTS file is often clearer than relying on KSPACING,
 because the vacuum direction must remain exactly one k-point.
 
-**Slab KPOINTS default** — after `structure-prep` has made `c` the surface normal /
-vacuum direction, use an explicit Γ-centered mesh with `k_c = 1`. For routine slab
-relax/static/adsorption-energy jobs, any in-plane lattice vector `>= 13 Å` defaults
-to one k-point along that direction. Therefore a slab with both `a` and `b >= 13 Å`
-defaults to `1 1 1` and should use `vasp_gam` when the site provides it and the task is
-compatible with the Gamma binary (not SOC/noncollinear). For shorter directions, start
-from `k_i = ceil(13 Å / L_i)` and keep the mesh anisotropic when the cell is anisotropic:
-examples are `10 x 18 Å -> 2 1 1`, `7 x 7 Å -> 2 2 1`, and only smaller in-plane cells
-need `3` or more. Denser meshes are allowed for metallic Fermi surfaces,
-DOS/work-function-quality electronic analysis, meV-scale energy differences, or an
-explicit convergence test; record that reason in the method fingerprint. For energies
-in one expression, keep comparable k-density per surface area rather than blindly
-copying the same integers between different in-plane cells.
+**Slab KPOINTS guidance** — after `c` is set as the surface normal / vacuum direction,
+use an explicit Γ-centered mesh with `k_c = 1`. Match the in-plane mesh to the
+electronic structure and `KSPACING` targets above rather than applying one fixed cell-length cutoff:
+- **Metals and conducting surfaces:** target `KSPACING ≈ 0.15–0.20 Å⁻¹` (using reciprocal-vector lengths `|b_i|` for oblique cells, and `k_i = ceil(|b_i| / KSPACING)`). For an orthogonal `13 Å` metallic repeat, `KSPACING = 0.20` rounds up to `3` k-points (`0.161 Å⁻¹`) and `0.15` to `4` (`0.121 Å⁻¹`); `2` k-points gives `0.242 Å⁻¹`, and Γ-only gives `2π/13 ≈ 0.483 Å⁻¹` (smoke-test coarse).
+- **Insulators / wide-gap semiconductors:** `KSPACING ≈ 0.25–0.30 Å⁻¹` (`k_i * L_i ≈ 20–25 Å`);
+  Γ-only (`1 1 1` with `vasp_gam`, when compatible and not SOC/noncollinear) is appropriate
+  for molecules in a box, very large insulating supercells, or initial screening—verify
+  k-point convergence on the target energy difference, force, or DOS before finalizing.
+- Keep comparable reciprocal-space k-density per surface area across compared cells
+  rather than copying integer meshes between differently sized slabs.
 
 **ISMEAR** —
 - `0` (Gaussian, `SIGMA=0.05`): insulators, molecules, unknown systems — the safe default

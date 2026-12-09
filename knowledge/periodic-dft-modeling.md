@@ -19,6 +19,10 @@ The code choice comes after this. Switching from VASP to CP2K changes syntax and
 
 - Bulk: use the experimentally or computationally justified phase/cell; relax the cell only if equilibrium lattice/stress is part of the question.
 - Slabs and 2D systems: converge slab thickness and vacuum. Do not let vacuum collapse in variable-cell optimization.
+  - **Symmetry vs chemistry:** top/bottom symmetric slabs reduce dipoles when they preserve the intended surface chemistry, but do not force symmetry if it requires the wrong termination, double-sided adsorbates, or excessive size. For asymmetric slabs, record top/bottom terminations, fixed layers, polarity/dipole risk, and whether a dipole/electrostatic correction is applied.
+  - **Stoichiometry and oxidation chemistry:** fixed-valence/non-redox cations (e.g. Al, Mg, Zr, Hf in standard oxides) should keep charge-balanced stoichiometry unless a compensating defect/adsorbate/precedent is declared; redox-active oxides or electrochemical surfaces can justify non-stoichiometric, vacancy-rich, or hydroxylated terminations matching the stated chemical-potential reservoir.
+  - **Lateral cell size & economy:** size lateral supercells so adsorbates/clusters/dopants maintain adequate periodic-image separation (typically `≥ ~5 Å` edge-to-edge as a soft routine target; justify tighter coverages explicitly). Balance finite-size error against cost (~200–300 atoms or ~30 Å cells warrant an explicit cost-vs-accuracy check).
+  - **Terminations:** pick terminations by surface coordination signature and thermodynamics rather than arbitrary builder list order, and verify "N-layer" definitions against atomic planes vs repeat units.
 - Molecules in a box: box size must remove image interactions for the target property; Gamma-only is normally enough.
 - Charged periodic systems: define the correction/countercharge/solvation strategy before running; raw charged-cell energies can be misleading.
 - After structure operations, view periodic images. Many wrong models are technically converged.

@@ -4,7 +4,7 @@
 
 Tool-agnostic science and practice. The *interpretation* of bonding indicators is the same
 whatever code produced them; running the LOBSTER program that computes them from a VASP
-wavefunction lives in `tools/lobster`. Starting points to adapt, not fixed rules.
+wavefunction lives in `tools/vasp/references/lobster.md`. Starting points to adapt, not fixed rules.
 
 COHP/COOP analysis answers a different question from DOS/PDOS. DOS says which atoms/orbitals
 contribute states at an energy; COHP/COOP asks whether a chosen **atom pair** contributes
@@ -18,7 +18,7 @@ bond weakening, antibonding occupation, or why an adsorbate is activated.
 | COOP | DOS weighted by overlap population | older bonding indicator; positive often bonding, negative antibonding |
 | COHP | DOS weighted by Hamiltonian population | preferred bonding analysis for plane-wave wavefunctions |
 | -COHP | sign-flipped COHP commonly plotted in papers | positive side bonding-like, negative side antibonding-like in the common convention |
-| ICOHP / IpCOHP | integrated COHP up to an energy, commonly `E_F` | more negative usually = stronger net bonding for the selected pair, *if settings are comparable* |
+| ICOHP / IpCOHP | integrated COHP up to an energy, commonly `E_F` | relative projected band-energy bonding indicator (more negative usually = stronger covalent contribution for comparable pairs, *not* a direct bond dissociation energy) |
 | pCOHP | projected/orbital-resolved COHP | decomposes a pair interaction into channels (s-s, s-p, p-p, d-p) |
 
 Be explicit about sign convention: raw COHP and plotted `-COHP` are easy to confuse. Many
@@ -43,7 +43,7 @@ generator) — and then you must describe it as a sum, not as one specific bond.
 - More negative ICOHP for the same kind of pair under comparable settings usually means stronger bonding.
 - Compare like with like: same functional, PAW type, basis set, energy window, k-mesh quality, and atom-pair definition. ICOHP from different basis sets / PAW valence choices / pair definitions are not comparable.
 - For spin-polarized systems inspect both channels — a spin-resolved antibonding occupation can be the key evidence for magnetic stabilization or bond activation.
-- Do not treat ICOHP as quantitative when the projection quality (charge spilling) is poor — that is an operational check; see `tools/lobster`.
+- Do not treat ICOHP as quantitative when the projection quality (charge spilling) is poor — that is an operational check; see `tools/vasp/references/lobster.md`.
 
 ## Adsorbate-bonding reasoning pattern
 

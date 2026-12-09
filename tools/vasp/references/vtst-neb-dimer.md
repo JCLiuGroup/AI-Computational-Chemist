@@ -90,7 +90,7 @@ Generate IDPP images with a standard library implementation (no bespoke script n
 - **pymatgen**: `IDPPSolver.from_endpoints([ini, fin], nimages=4, sort_tol=1.0).run()` (module `pymatgen.analysis.diffusion.neb.pathfinder`, package `pymatgen-analysis-diffusion`), then write `00`, `01`, … image dirs.
 - **ASE**: build `[ini] + copies + [fin]` and call `NEB(images).interpolate("idpp")`, then write each image's `POSCAR`.
 
-Run either via `uv run --with <pkg>` so the dependency resolves into an isolated env.
+Run either in your site Python/conda environment (e.g., `python` with `ase` or `pymatgen-analysis-diffusion` installed; `uv run --with <pkg>` is optional if `uv` is available).
 
 After IDPP, still run `nebmovie.pl 0` or inspect structures directly. IDPP improves initial guesses; it does not prove the path is physical.
 

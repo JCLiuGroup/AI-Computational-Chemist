@@ -12,8 +12,8 @@ Tool-agnostic figure strategy. Use this before making a figure for a report, SI,
 | quick structure orientation check | ASE direct PNG writer | fast side/top/isometric previews before final styling |
 | charge-density difference, spin density, ELF, PARCHG, CHGCAR-like fields | PyVista + pymatgen for scripted renders; VESTA for interactive inspection | reproducible isosurfaces/slices, fixed camera, batch comparison |
 | DOS, bands, free-energy diagrams, volcano plots, kinetic maps | Matplotlib or the domain tool output post-processed with Matplotlib | full control of axes, units, labels, legends, and styles |
-| molecular orbitals, NCI/IRI/ELF/AIM-style molecular analyses | `tools/multiwfn` (fields/analysis) + VMD for isosurface rendering | the molecular wavefunction-analysis stack; see `tools/multiwfn/SKILL.md` |
-| COHP/COOP bonding plots | LOBSTER outputs + Matplotlib; interpretation in [bonding-analysis.md](bonding-analysis.md) | sign conventions and energy zero must be explicit |
+| molecular orbitals, NCI/IRI/ELF/AIM-style molecular analyses | Multiwfn (fields/analysis) + VMD for isosurface rendering | the molecular wavefunction-analysis stack; see `tools/gaussian/references/postprocessing-multiwfn.md` |
+| COHP/COOP bonding plots | LOBSTER outputs + Matplotlib; interpretation in [bonding-analysis.md](bonding-analysis.md) | see `tools/vasp/references/lobster.md`; sign conventions and energy zero must be explicit |
 
 ## Figure quality floor
 
@@ -42,16 +42,36 @@ Practical routing:
 
 Avoid default viewer screenshots for final figures unless the exact view and style are recorded. Do not let atom labels, oversized radii, or arbitrary bonds hide the chemically important region.
 
-**Model figures use the relaxed final structure and are orthographic top + side, not perspective.** For VASP relaxation products, render `CONTCAR`, not the initial `POSCAR`, unless `POSCAR` is explicitly a copy of the final geometry. A perspective camera distorts distances and layer spacings, so it cannot be read quantitatively — exactly what a reader needs from a model figure. Render an orthographic **top** view (down the surface normal) *and* a **side** view (along the surface, layers stacked vertically) for every model; reserve perspective for a decorative overview, never for the figure that carries the geometry. (`tools/ovito` `--view top|side --projection ortho`.) For reports, assemble the two views left-to-right into one `(a)`/`(b)` figure with `(a)` top on the left and `(b)` side on the right. Zoom or crop the side-view panel to the slab/adsorbate/active-site region and remove empty vacuum unless the vacuum/cell height is part of the claim.
+Use the structure that actually supports the result. For a relaxed VASP model, render
+final `CONTCAR` or a documented copy, not the initial `POSCAR`; initial or diagnostic
+views are useful when labeled as such. Orthographic **top + side** views often reveal
+surface sites and layer geometry clearly (`tools/ovito/references/structure-rendering.md`),
+but choose the projection and number of views for the scientific point.
+Perspective can clarify a 3D arrangement; do not infer quantitative distances from
+its apparent scale. A top-left/side-right `(a)`/`(b)` arrangement is one useful layout,
+not a universal requirement. Crop empty vacuum when it is irrelevant, preserving any
+cell boundaries or artifacts needed to assess the claim.
 
 ## What humans read: relative energies and data-on-the-structure
 
-These are presentation rules for the final report, learned from real reviewer feedback. They are enforced by `tools/report/references/validation.md`.
+These are adaptable presentation suggestions; `tools/report/references/validation.md`
+helps review the evidence and readability.
 
-- **Report relative energies, never bare total energies.** A DFT total energy (TOTEN, hundreds of eV) is meaningless to a reader; humans read *differences* — adsorption energy, binding energy, reaction energy (ΔE/ΔG), and barriers. Convert before reporting and state the reference state (gas-phase molecule, clean slab, bulk metal, or the appropriate μ reservoir). A results table of total energies is a workflow artifact, not a deliverable.
-- **Pair every quantitative claim with the figure that shows it.** A Bader charge, an oxidation state, a key bond length is shown *on the structure* — atoms colored by the quantity with a colorbar, and the few decisive atoms labeled with their value — not presented only as a number in a table. The structure figure is the evidence; the table is the backup. (`tools/ovito` `--color-by`.)
-- **Do not hide element identity when coloring by a property.** A Bader-charge or other property-colored structure should be paired with the same-view plain element-colored render in one `(a)`/`(b)` panel, using the same camera, projection, crop/zoom, and labels.
-- **Combine structure + charge (+ DOS) when the argument is electronic.** A reducibility / charge-transfer / band-character claim reads best as a multi-panel figure: the colored structure beside the relevant PDOS, so the spatial and electronic pictures sit together. Still subject to the rule below — neither a colored isosurface nor a charge color map alone proves charge transfer (`electronic-structure.md`).
+- **Use relative energies for scientific comparisons.** Adsorption/binding energies,
+  reaction energies (ΔE/ΔG), and barriers need explicit units and reference states
+  (gas-phase molecule, clean slab, bulk metal, or the appropriate μ reservoir).
+  Labeled raw totals may accompany reproducibility data, but are not standalone conclusions.
+- **Show quantities where their spatial context matters.** Property coloring, a colorbar,
+  and a few decisive atom labels can explain site-specific charges or bond lengths
+  (e.g., via OVITO `ColorCodingModifier`). Use a table or numerical plot when it answers the question
+  more clearly; not every quantitative claim needs a structure panel.
+- **Keep element identity clear when coloring by a property.** Use a same-view plain
+  companion, readable atom labels, or a key. For paired comparisons, match the camera,
+  projection, crop/zoom, and labeling so visual differences are interpretable.
+- **Combine structure, charge, and electronic evidence when useful.** Spatial maps beside
+  relevant PDOS can connect an electronic argument, but choose panels that discriminate
+  the actual claim. Neither an isosurface nor a charge color map alone proves charge
+  transfer or oxidation state (`electronic-structure.md`).
 
 ## Volumetric and density figures
 
@@ -79,9 +99,30 @@ Requirements:
 
 ## Molecular visualization path
 
-For molecule-centered orbital, electrostatic potential, AIM, NCI/IRI, ELF, or weak-interaction figures, use `tools/multiwfn/` (the dedicated wavefunction-analysis skill) and keep it separate from atomistic OVITO rendering. Multiwfn generates the molecular scalar fields and analysis outputs; VMD is often used for isosurface rendering and molecular-style presentation.
+For molecule-centered orbital, electrostatic potential, AIM, NCI/IRI, ELF, or weak-interaction figures, use Multiwfn (`tools/gaussian/references/postprocessing-multiwfn.md`) and keep it separate from atomistic OVITO rendering. Multiwfn generates the molecular scalar fields and analysis outputs; VMD is often used for isosurface rendering and molecular-style presentation.
 
 Until then, record the intended analysis type, input wavefunction/density file, functional/basis, isovalue, color convention, and renderer. Do not mix molecular orbital-style figures with periodic charge-density figures without stating the different reference and file conventions.
+
+## Publication composition, layout, and visual QA
+
+Before writing plotting code, state in one sentence what scientific point the figure must show and which panels carry primary evidence vs supporting context. Do not add panels merely to fill a grid.
+
+| Goal | Typical panel pairing | Key trap to avoid |
+|---|---|---|
+| Structure / model identity | Orthographic top + zoomed side view; active site & cell/coverage noted | Showing property plots before the reader knows the atomistic model |
+| Relative stability / binding | Relative energy plot (`E_ads`, `ΔE`, `ΔG`) + representative structures | Comparing raw total energies or hiding the reference state |
+| Electronic structure | Structure with labeled atoms + charge/Bader/CDD map + DOS/PDOS, COHP, ELF, spin, or work function | Using Bader or CDD alone to claim oxidation state or deep-trap mechanism |
+| Reaction pathway / electrocatalysis | Energy/free-energy profile (thick horizontal plateaus + thin sequence connectors) + key intermediate/TS structures + TS/NEB verification | Drawing smooth curves without an MEP/IRC, or mismatching state names across figure/table/caption |
+| MD / MLP-driven MD | Decisive MD observable (RDF, MSD, contact survival, diffusion) + concise MLP QA (lcurve, held-out parity/residuals, coverage) + snapshots | Burying the scientific MD answer inside an oversized training-QA grid |
+| Screening / benchmark | Ranked metric or parity/residual plot + representative hits and failures | Showing only winners while hiding failures or uncertainty |
+
+Layout, sizing, and readability rules (design at final inserted width and inspect the exported file at that scale):
+
+- **Starting widths:** single-column `3.3–3.6 in` for 1–3 simple plots; double-column `6.5–7.2 in` for multi-panel figures (4+ panels, structure+plot composites, shared colorbars). Give primary observable panels more visual weight than supporting context panels.
+- **Typography:** clean sans-serif (Arial/Helvetica-compatible), ~`7 pt` body/axis/tick/legend text (`6 pt` floor), bold lowercase panel labels `(a)`, `(b)`, ... (~`8 pt`) placed consistently outside data.
+- **Legends & colorbars:** avoid repeating identical legends across subplots—use direct labels, one shared legend, or a dedicated legend panel. Place legends/colorbars outside heatmaps, charge-density maps, and raster structure renders (an inset is fine only in genuinely empty high-contrast space). Share one colorbar across comparable field/charge maps.
+- **Contrast & color discipline:** white outer canvas (`#ffffff`) blends cleanly into Word/`.docx` reports; use dark backgrounds only for dark image/structure plates with clear gutters. Keep colors consistent for the same species/method across panels; use perceptually ordered colormaps for scalar fields and diverging colormaps (e.g., red–white–blue on a symmetric range) for signed quantities (`Δρ`, spin, charge), never rainbow maps. Remove top/right spines, export editable vector `PDF`/`SVG` plus high-DPI `PNG` previews, and move long formulas into captions rather than crowding axes.
+- **Visual QA before insertion:** check at intended report width for clipped axes, colliding ticks, tiny/low-contrast text, legends/colorbars covering data or active sites, and panel-to-caption mismatches. Fix crowding in order: widen/re-proportion canvas → enlarge primary panel → share legends → move notes to caption → shorten/wrap labels → split into main + SI figure (never shrink text to illegibility).
 
 ## Common failure modes
 

@@ -115,7 +115,7 @@ Charged defects, polarons, solvated ions, and charged slabs are scientific model
 
 SCCS introduces a continuum electrostatic boundary/cavity model. When using SCCS:
 
-- load `sccs-solvation.md`;
+- load `advanced-and-spectroscopy.md` (SCCS section);
 - keep cell, Poisson, charge, and cavity parameters explicit;
 - compare vacuum and solution only through a written thermodynamic cycle;
 - do not assume the same vacuum-size convergence behavior as a non-SCCS calculation.

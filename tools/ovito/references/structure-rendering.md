@@ -121,20 +121,18 @@ Tune radii and bond widths together:
 
 Always report the pairwise cutoffs used to create bonds. They are figure parameters, not proof of bonding.
 
-## Model figures for a report: orthographic top + side, atoms colored by a property
+## Model figures for a report: useful views and property coloring
 
-The default for a model figure handed to humans (see `tools/report` and `knowledge/scientific-visualization.md`): use the **relaxed final structure** and render an **orthographic top + side pair**, never perspective. For VASP relaxation products, render from `CONTCAR` rather than the input `POSCAR`. Use `POSCAR` only when it is explicitly a copy of the final `CONTCAR`, or when a non-VASP workflow has an equivalent final structure file with recorded provenance. The `scripts/ovito_render.py` helper takes the view and projection directly:
+Use the structure that supports the result (see `tools/report` and
+`knowledge/scientific-visualization.md`). For a relaxed VASP model, use final `CONTCAR`
+or a documented copy; label initial or diagnostic views as such. Orthographic top +
+side views (`Viewport.Type.Top`, `Viewport.Type.Front`, `projection_matrix` / standard
+orthographic views) are often useful for slabs, but choose the projection and number of
+views for the question. Perspective can clarify a 3D arrangement, not provide a
+quantitative distance scale.
 
-```bash
-# orthographic top and side views of the same relaxed model
-uv run scripts/ovito_render.py CONTCAR fig_top.png  --view top
-uv run scripts/ovito_render.py CONTCAR fig_side.png --view side
-```
-
-`--view top|bottom|front|back|left|right|side` are all orthographic standard cameras (`side` = front, so a slab's layers stack vertically); `--view iso` is an orthographic isometric; `--projection perspective` (or `--view perspective`) is the only way to get a perspective camera, and is opt-in.
-
-For report figures, assemble the top and side renders into a single left-to-right
-two-panel image with panel labels, not two separate figures:
+One useful report layout combines top and side renders with panel labels; separate
+figures or a single informative view may suit another question better:
 
 ```text
 left: (a) orthographic top view    right: (b) zoomed orthographic side view
@@ -147,36 +145,23 @@ figure is about vacuum spacing, dipole correction, work-function plateaus, or
 periodic-boundary geometry. Record any crop/zoom operation with the figure provenance,
 and do not crop away periodic images or artifacts that are relevant to the claim.
 
-**Show a per-atom quantity on the structure** (the recurring "show Bader charge on the atoms" request) by coloring atoms by a particle property and adding a colorbar:
+**Show a per-atom quantity where spatial context matters** by storing the quantity as a
+particle property (e.g., an extra column `Charge` in extended XYZ written from `ACF.dat`
+via ASE/pymatgen) and applying OVITO's `ColorCodingModifier` with a colorbar legend. A
+table or numerical plot is also appropriate when it communicates the result more clearly.
 
-```bash
-# charges.xyz = extended XYZ whose header carries a per-atom column named Charge
-uv run scripts/ovito_render.py charges.xyz fig_side.png --view side --color-by Charge --ball-stick
-# label the decisive atoms (element + value) directly on the image:
-uv run scripts/ovito_render.py charges.xyz fig_side.png --view side --color-by Charge \
-    --ball-stick --label-elems Fe,O --color-range -1.5 1.5
-```
+**Use a diverging red-white-blue scale for signed charge maps** (e.g., symmetric range
+about `0`, red = positive, white = 0, blue = negative) so the *sign* is read directly —
+far clearer than a sequential map (viridis) for signed charge. Label the decisive atoms
+cleanly (or add a `PythonViewportOverlay`) without overlapping text. Always state the
+colorbar property, units, and range in the caption; a charge color map is not proof of
+charge transfer (`knowledge/electronic-structure.md`).
 
-The property must already be in the file (an extra named column in an extended XYZ, or a dump field). Attach Bader charges by writing them as that column (e.g. with ASE/pymatgen after parsing `ACF.dat`).
-
-**Charge maps default to a diverging red-white-blue scale** in `ovito_render.py` (red = positive, white = 0, blue = negative) with a symmetric range about 0, so the *sign* is read directly — far clearer than a sequential map (viridis) for signed charge. The script also draws the **value next to the decisive atoms** via `--label-elems` (a `PythonViewportOverlay` projecting each atom to the image and drawing `"El +q"`), so the reader sees which sphere is which element and its charge — color+colorbar carries the gradient, the per-atom label carries the key value. Always state the colorbar property and range in the caption; a charge color map is not proof of charge transfer (`knowledge/electronic-structure.md`).
-
-**Present a charge map as a pair: the red-white-blue charge map AND a same-view plain element-colored render beside it.** Once atoms are recolored by charge their element identity is hidden, so pass `--paired-plain` to also emit a companion render of the *same* view, projection, ball-stick setting, and `--label-elems` labels but with normal element colors and no colorbar (the companion path is the output with `_plain` before the extension, e.g. `q_side.png` -> `q_side_plain.png`). Place the two side by side in the figure with panel labels so the reader can map each charge color back to the actual atom. Prefer `(a)` plain element colors and `(b)` charge/property colors unless a project-specific caption makes the reverse order unambiguous:
-
-```bash
-uv run scripts/ovito_render.py charges.xyz q_side.png --view side --color-by Charge \
-    --ball-stick --label-elems Fe,O --paired-plain   # also writes q_side_plain.png
-```
-
-Report-ready charge panel:
-
-```text
-(a) same-view plain element-colored render    (b) Bader-charge-colored render
-```
-
-The caption should state the property, colorbar range, units/sign convention, and which
-atoms are labeled. The plain panel and the charge panel must use the same camera,
-projection, ball-stick setting, crop/zoom, and atom labels.
+**Keep element identity clear in property-colored views.** A same-view plain companion
+is useful when property colors obscure element identity; readable labels or a key may
+suffice for a simple figure. When pairing `(a)` plain element colors and `(b)`
+property-colored atoms, match camera, projection, ball-stick setting, crop/zoom, and
+atom labels so the comparison is interpretable.
 
 ## ASE quick side/top/isometric preview
 

@@ -43,7 +43,7 @@ skills (e.g. `tools/vasp/SKILL.md` points the science of surface energy here), p
   boxes, slabs/2D/1D systems, charged-cell corrections, vacuum and dipole convergence, work
   functions, band alignment, and implicit-solvent thermodynamic cycles.
 - [bonding-analysis.md](bonding-analysis.md) — interpreting COHP/COOP/ICOHP bonding (bonding vs
-  antibonding, occupied antibonding, bond weakening); running LOBSTER lives in `tools/lobster`.
+  antibonding, occupied antibonding, bond weakening); running LOBSTER lives in `tools/vasp/references/lobster.md`.
 - [electronic-structure.md](electronic-structure.md) — reading DOS/PDOS, bands, Bader/charge,
   charge-density difference, spin density, work function, ELF, d-band center; what each observable
   proves and the evidence-chain discipline. Running these tasks lives in the engine skill such as
@@ -74,4 +74,4 @@ skills (e.g. `tools/vasp/SKILL.md` points the science of surface energy here), p
   syntax lives in `tools/vasp`, `tools/cp2k`, or the selected code skill.
 - [scientific-visualization.md](scientific-visualization.md) — choosing figure tools and
   quality standards: OVITO for structures, PyVista/VESTA for volumetric fields, Matplotlib for
-  numerical plots, and the Multiwfn+VMD path for molecule-centered fields (`tools/multiwfn`).
+  numerical plots, publication figure composition/QA, and the Multiwfn+VMD path for molecule-centered fields (`tools/gaussian/references/postprocessing-multiwfn.md`).

@@ -4,30 +4,27 @@
 
 ## Preflight before submission
 
-Run:
+Check syntax with CP2K itself:
 
 ```bash
-uv run tools/cp2k/scripts/check_inputs.py input.inp
 <CP2K_EXE> -c input.inp
 ```
 
-The script performs conservative structural checks on the input file:
+Before submitting, verify these core sections directly (or with a short Python check):
 
-- `&GLOBAL/RUN_TYPE`, `&FORCE_EVAL/METHOD`, `&SUBSYS/&CELL`, coordinates, and `&KIND` blocks exist.
-- Quickstep DFT has basis/potential library names, `&MGRID` with `CUTOFF`/`REL_CUTOFF`, and per-kind basis/potential settings.
-- `CELL_OPT` warns if no analytical stress request is present.
-- MD warns if `&MOTION/&MD` lacks key length/timestep controls.
-- k-point/OT combinations and Gamma-only k-point code paths are surfaced for manual review.
+- `&GLOBAL/RUN_TYPE`, `&FORCE_EVAL/METHOD`, `&SUBSYS/&CELL`, coordinates (`&COORD` or `COORD_FILE_NAME`), and `&KIND` blocks exist; verify any `@INCLUDE` files exist and inspect their contents too.
+- Quickstep DFT has `BASIS_SET_FILE_NAME`/`POTENTIAL_FILE_NAME`, `&MGRID` with `CUTOFF`/`REL_CUTOFF`, explicit `&DFT/&SCF` settings, and per-kind `BASIS_SET` and `POTENTIAL`.
+- `CELL_OPT` includes `FORCE_EVAL/STRESS_TENSOR` where needed.
+- MD has explicit `&MOTION/&MD` length (`STEPS`/`MAX_STEPS`), timestep, and thermostat/barostat controls.
+- Non-periodic cells (`&CELL PERIODIC NONE`) match `&DFT/&POISSON PERIODIC NONE` and an appropriate non-periodic `POISSON_SOLVER`.
+- When `&DFT+U` is enabled, set `PLUS_U_METHOD` explicitly rather than relying on CP2K defaults.
+- k-point/OT combinations and Gamma-only `&KPOINTS` code paths are reviewed manually (omitting `&KPOINTS` is often faster for Gamma-only).
 
 Use `<CP2K_EXE>` for the site-selected binary (`cp2k.sopt`, `cp2k.ssmp`, `cp2k.popt`, or `cp2k.psmp`). For novel workflows, run a cheap smoke test after `<CP2K_EXE> -c`: very loose, short, and explicitly marked as not production. It checks that CP2K parses inputs, libraries are found, the intended executable works, and SCF starts.
 
 ## Post-run
 
-Run:
-
-```bash
-uv run tools/cp2k/scripts/parse_cp2k.py output.out
-```
+Inspect `output.out` directly (or with a short Python script) for `PROGRAM ENDED AT`, fatal `ABORT`/`CPASSERT` strings, `SCF run converged` (never trust an `ENERGY| Total FORCE_EVAL` line if no matching `SCF run converged` appears), `GEOMETRY OPTIMIZATION COMPLETED` vs `MAX_ITER`, `Number of warnings`, final `ENERGY| Total FORCE_EVAL`, and final `ATOMIC FORCES` norms.
 
 Hard rules:
 

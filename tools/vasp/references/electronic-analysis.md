@@ -1,6 +1,6 @@
 # Running Electronic-Structure Analysis in VASP
 
-> Load this when: producing the VASP files for charge/Bader, charge-density difference, partial charge density, work function, or ELF — the INCAR tags and the commands. For *interpreting* the results (what each observable proves, evidence chains, oxidation-state caveats), see `knowledge/electronic-structure.md`. For rendering CHGCAR-like fields, `volumetric-visualization.md`; for VASPKIT extraction, `tools/vaspkit/references/electronic-analysis.md`.
+> Load this when: producing the VASP files for charge/Bader, charge-density difference, partial charge density, work function, or ELF — the INCAR tags and the commands. For *interpreting* the results (what each observable proves, evidence chains, oxidation-state caveats), see `knowledge/electronic-structure.md`. For rendering CHGCAR-like fields, `volumetric-visualization.md`; for VASPKIT extraction, `references/vaspkit.md`.
 
 Each task below is a post-processing run from a converged static. Keep settings consistent across
 the runs you compare. The *meaning* of every output lives in the knowledge doc above.
@@ -18,10 +18,9 @@ PREC   = Accurate
 ```bash
 chgsum.pl AECCAR0 AECCAR2
 bader CHGCAR -ref CHGCAR_sum
-uv run scripts/bader_summary.py RUNDIR        # per-element mean q (= ZVAL - N_Bader) + the per-atom spread
 ```
 
-`scripts/bader_summary.py` reads `ACF.dat` + POSCAR/CONTCAR + POTCAR `ZVAL` (or `--zval "Pt:10,O:6"`) and reports net charge per element with the **per-atom spread** — the spread is the point: when it exceeds the difference between the structures you are comparing, the charge is a weak oxidation-state discriminator (`knowledge/electronic-structure.md`). Use it to feed the atoms-colored-by-charge figure too.
+Then compute net charge `q = ZVAL - N_Bader` per atom from `ACF.dat` + `CONTCAR`/`POSCAR` + `POTCAR` `ZVAL` in a short Python script, reporting both per-element means and the **per-atom spread** — the spread is the point: when it exceeds the difference between the structures you are comparing, the charge is a weak oxidation-state discriminator (`knowledge/electronic-structure.md`). Use the per-atom charges to feed any property-colored structure figure too.
 
 Do **not** use `bader CHGCAR` alone for a charge-state claim (plain `CHGCAR` is valence-only; it
 omits core density). Preserve `ACF.dat`, `BCF.dat`, `AVF.dat`, `CHGCAR_sum`, the POTCAR `ZVAL`

@@ -31,12 +31,11 @@ r_f = k_f theta_A theta_B
 r_r = k_r theta_AB theta_*
 ```
 
-Eley-Rideal step:
+Eley-Rideal step (preserve surface-site balance; the product either desorbs or stays on the same site):
 
 ```text
-A* + B_g <-> AB* + *
-r_f = k_f theta_A p_B
-r_r = k_r theta_AB theta_*
+A* + B_g <-> AB_g + *          # r_f = k_f theta_A p_B,  r_r = k_r p_AB theta_*
+A* + B_g <-> AB*               # r_f = k_f theta_A p_B,  r_r = k_r theta_AB
 ```
 
 Surface site balance must close:

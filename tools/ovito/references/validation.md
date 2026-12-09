@@ -31,13 +31,8 @@
 - Cell axes or scale bar were checked during QA, even if hidden in final figure.
 - Colors have a documented mapping to element/type/structure property.
 - Figure caption can state source frame, modifiers, and rendering script.
-- Report model figures assemble orthographic top and side views into one left-to-right
-  `(a)`/`(b)` panel, with top view on the left and side view on the right. The side
-  view is zoomed/cropped to the chemically relevant region, with vacuum cropped out,
-  unless the full vacuum/cell height is part of the claim.
-- Property-colored figures, including Bader-charge maps, include a same-view plain
-  element-colored companion panel with matching camera/projection/crop so element
-  identity remains clear after recoloring.
+- Choose views and projection (orthographic top/side, single view, or perspective overview when labeled) to show the scientifically relevant site clearly; crop irrelevant vacuum unless cell/vacuum height is part of the claim.
+- When recoloring atoms by a property (e.g., Bader charge), keep element identity clear—using a same-view plain element-colored companion panel (matched camera, projection, and crop), clear atom labels, or a legend—and state the colorbar quantity, units, and range.
 
 ## Quantitative output validation
 

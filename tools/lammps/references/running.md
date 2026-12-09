@@ -80,7 +80,8 @@ pair_style      mace no_domain_decomposition
 pair_coeff      * * model.model-lammps.pt C H O
 ```
 
-Requires the LAMMPS-MACE build; convert the trained model with `mace_create_lammps_model`.
+- Requires a LAMMPS build with MACE support; export trained/fine-tuned checkpoints with `mace_create_lammps_model` (only after held-out & physics checks in `knowledge/machine-learning-potentials.md` pass).
+- Training/fine-tuning uses `mace_run_train --config config.yml`; record the exact foundation checkpoint/license (e.g., `mace-mp`), keep isolated-atom reference energies (`E0s`) consistent with the labeling DFT method, and monitor held-out errors for overfitting or catastrophic forgetting.
 
 ## Slab / non-periodic directions
 

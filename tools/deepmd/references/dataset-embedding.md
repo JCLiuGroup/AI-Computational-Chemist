@@ -4,46 +4,35 @@
 
 ## Core idea
 
-A raw coordinate PCA/t-SNE plot often clusters by atom count, cell size, or arbitrary coordinate origin. A more useful DeepMD-specific diagnostic is to first train a very short DPA1/attention descriptor model, freeze it, then use the frozen model to embed every dataset frame with `DeepPotential.eval_descriptor()`. PCA on these learned descriptors often separates chemically meaningful environments better than PCA/t-SNE on flattened coordinates.
+A raw coordinate PCA/t-SNE plot often clusters by atom count, cell size, or arbitrary coordinate origin. An optional DeepMD-specific diagnostic is to short-train a DPA1/attention descriptor model, freeze it, then embed selected dataset frames with `DeepPotential.eval_descriptor()`. A suitable existing model can also supply descriptors. PCA on these learned features can help inspect environmental diversity, but a 2D projection cannot establish accuracy, independent sampling, or complete target-domain coverage.
 
-The short model is only an embedding generator. It does not need production accuracy. In
-practice, a DPA1-style model trained for about `1000-10000` training steps can be enough
-to organize the dataset. This step count is unrelated to the default `10000` filtered
-DFT-frame floor for the training dataset. Do not use this short model for MD or final
-error claims.
+The short model is only an embedding generator. It does not need production accuracy.
+In practice, about `1000-10000` training steps can be enough to organize the dataset;
+this is a training-step suggestion, not a label-count requirement. Do not use this
+short model for MD or final error claims.
 
-Run this after the first DP model has been trained and tested. For the fixed
-DeepMD+LAMMPS QA package, the default PCA scope is all compatible DFT-labeled frames in
-the `train`, `val`, and `test` splits, even when the dataset looks simple. For very
-heterogeneous datasets, it is also useful before a long final training job. The plot is
-especially useful for deciding which additional AIMD temperature or initial model should
-be labeled next.
+Use a map when it helps compare sources, inspect split overlap, or choose informative
+new temperatures, structures, or events to label. It can be useful after initial
+training or before a long run on heterogeneous data. During development, inspect
+training/validation sources without using the final held-out test set to choose the
+model or new labels; include test data in a final coverage audit. If that audit drives
+revisions, reserve fresh independent final-test evidence.
+
+PCA is optional coverage diagnostics, not a scientific release rule; see `references/validation.md`.
 
 Workflow:
 
 ```text
-dpdata datasets -> short DPA1 training -> dp freeze -o graph-dpa1.pb
-  -> eval_descriptor for each dataset -> flatten/pad descriptors
-  -> PCA to 2D -> color by dataset family/source
+dpdata datasets -> short DPA1 (or trained) model -> dp freeze -o graph-dpa1.pb
+  -> eval_descriptor over all compatible set.* shards -> pooled or flat/padded features
+  -> common PCA to 2D -> color by split and dataset family/source
 ```
 
-The shipped helper `tools/deepmd/scripts/deepmd_descriptor_pca.py` implements the
-standard DFT-all QA plot and discovers both `data/<split>/<system>/set.000` and
-`data/<system>/<split>/set.000` layouts:
+Write a short Python script using the inline `eval_descriptor()` + scikit-learn PCA pattern below. Practical cautions when writing it:
 
-```bash
-uv run tools/deepmd/scripts/deepmd_descriptor_pca.py \
-  --model graph.pb \
-  --data-root data \
-  --out-dir analysis/deepmd_descriptor_pca_dft_all \
-  --figure figures/deepmd_descriptor_pca_dft_all.png
-```
-
-If a DeepMD conda/module environment is required to load the model, run the same script
-with that environment's `python` and keep the command as provenance. If that environment
-lacks `matplotlib`, use `--skip-plot` in the DeepMD environment, then run the same
-script from a plotting-capable environment with `--skip-extract --skip-pca` to make the
-figure from the saved `X_2d.npy` and `labels.json`.
+- Iterate over **all** `set.*` shards in each dataset directory (not just `set.000`) and compare processed frame counts against the full dataset inventory.
+- Check `type_map` compatibility explicitly before calling `eval_descriptor()`; record any omitted datasets rather than silently remapping.
+- If the DeepMD Python environment lacks `matplotlib`, save the extracted `X_2d.npy` and labels JSON there and plot in a separate Python environment.
 
 ## Short DPA1 embedding model
 
@@ -221,13 +210,16 @@ plt.savefig("dataset_pca.png", dpi=400, bbox_inches="tight")
 
 Use the plot to ask operational questions:
 
-- Are production/exploration frames inside or near the training cloud?
-- Do new active-learning frames fill a sparse region or duplicate existing data?
+- Are production/exploration frames inside or near the training cloud in this projection?
+- Do new active-learning frames fill a sparse region or appear redundant?
 - Are gas, bulk, surface, adsorbate, nanoparticle, and interface data separated as expected?
-- Are validation/test frames actually out-of-source, or are they duplicates of training folders?
+- Does split overlap warrant a source/trajectory or near-duplicate audit?
 - Do high model-deviation frames cluster in one under-sampled region?
 
-A separated island is not automatically bad; it may be a necessary part of the target chemistry. A dense overlap is not automatically good; labels may still be noisy or biased. Use this plot beside `dp test`, model deviation, and physics checks.
+A separated island is not automatically bad; it may be necessary target chemistry.
+Dense overlap is not automatically good: labels may be biased or noisy, and temporal
+correlation is not visible reliably in two dimensions. Follow up with source records,
+held-out errors by useful subgroup, and target physics; use model deviation if helpful.
 
 ## t-SNE alternative
 
@@ -248,12 +240,15 @@ For this dataset-inspection use case, t-SNE is often less stable and less interp
 ## Guardrails
 
 - Do not mix incompatible `type_map` orders. The embedding model and every dataset must use the same element order.
-- For the fixed DPMD handoff QA package, include every compatible DFT `train`, `val`,
-  and `test` frame by default. If memory requires deterministic sampling, record raw and
-  sampled frame counts by split and source.
-- Plotting DPMD production frames on the PCA map is optional follow-up evidence. It does
-  not replace the required DFT-all split coverage map.
-- Do not compare descriptor maps from different `graph-dpa1.pb` files unless the model and preprocessing are fixed.
-- Do not call PCA/t-SNE clusters proof of accuracy; they show coverage and similarity, not force-field quality.
+- State the intended map scope and actual processed paths, including any omitted
+  `set.*` files. If sampling is needed, record raw and sampled counts by split/source
+  and keep important minority environments represented; dense correlated frames should
+  not dominate the interpretation.
+- For optional coverage audits, report exact DFT train/val/test paths and frame counts without treating a projection map as scientific validation; DPMD trajectory overlays are optional follow-up diagnostics only.
+- Keep the embedding model and preprocessing fixed for comparable maps; separate PCA
+  fits have different axes. Do not use final-test coverage to tune a model and still
+  call that test independent.
+- Do not call PCA/t-SNE clusters proof of accuracy; they suggest coverage and similarity, not force-field quality.
 - Keep labels, folder names, frame counts, and plotting group rules beside the figure.
-- Large datasets should save intermediate `highD_*.npy` files and run PCA in manageable batches or with an incremental PCA workflow.
+- Large datasets can save intermediate features and use a common incremental PCA fit;
+  independently fitted batches remain exploratory views, not one shared coordinate system.

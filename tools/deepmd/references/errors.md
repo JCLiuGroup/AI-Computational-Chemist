@@ -21,6 +21,6 @@
 3. Check learning curve: overfit, underfit, NaN, noisy validation.
 4. Check held-out test metrics and parity plots.
 5. Check LAMMPS setup: units `metal`, timestep in ps, unwrapped trajectory for MSD.
-6. Run model-deviation exploration before trusting production.
+6. Check target-observable physics and short-run stability; use model-deviation exploration when extrapolation risk warrants it.
 
 Most DeePMD failures are data-distribution failures. Longer training rarely fixes missing chemistry.

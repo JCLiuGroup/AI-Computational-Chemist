@@ -2,7 +2,7 @@
 
 > Covers: UV-Vis/TDDFT, XAS/core-level spectra, oscillator strengths, broadening, energy alignment, spin-orbit effects, GW/BSE context, and how to compare computed spectra to experiment independent of code syntax.
 
-Engine-specific input lives in `tools/cp2k/references/tddft-xas.md`, Gaussian excited-state references, or other code skills. This file is the interpretation and workflow layer.
+Engine-specific input lives in `tools/cp2k/references/advanced-and-spectroscopy.md`, `tools/gaussian/references/td-dft.md`, or other code skills. This file is the interpretation and workflow layer.
 
 ## Spectrum types
 

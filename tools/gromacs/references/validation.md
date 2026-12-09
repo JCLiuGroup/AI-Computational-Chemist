@@ -13,53 +13,47 @@ A scheduler `COMPLETED`, final `.gro`, or smooth-looking trajectory proves only 
 ## Static preflight
 
 ```bash
-python tools/gromacs/scripts/check_gromacs_inputs.py \
-  --mdp prod.mdp --gro npt.gro --top topol.top \
-  --stage production --index index.ndx
-
 gmx grompp -f prod.mdp -c npt.gro -t npt.cpt -r restraint_ref.gro \
   -p topol.top -n index.ndx -o prod.tpr \
   -po prod-mdout.mdp -pp prod-processed.top
 ```
 
-Release gate:
+Before accepting the compiled `.tpr`, verify:
 
-- required files/includes exist;
-- coordinate count equals topology-derived count;
-- `[ molecules ]` order/counts match coordinate blocks;
-- force field, water, ions, ligand parameters, charges and 1-4 rules are coherent and sourced;
+- required files/includes exist (resolve `#include` directives and active `-D...` macros);
+- `.gro` box dimensions are positive and all coordinates are finite; coordinate count equals topology-derived count;
+- `[ molecules ]` order/counts match coordinate blocks and every referenced moleculetype is defined;
+- force field, water, ions, ligand parameters, charges (per-molecule and integer total charge), and 1-4 rules are coherent and sourced;
 - active restraint macros and reference coordinates are intentional;
+- no duplicate MDP keys or malformed lines; no legacy/removed options (`cutoff-scheme=group` is unsupported);
+- stage-consistent MDP settings: EM uses minimization integrator (`steep`/`cg`/`l-bfgs`), dynamics uses MD integrator (`md`/`sd`/`md-vv`); production never uses `gen-vel=yes`, and `continuation=yes` is never paired with `gen-vel=yes` (which discards continuation velocities); NVE has no thermostat or barostat; `tc-grps` count matches `tau-t`/`ref-t`; `pcoupltype` matches `compressibility`/`ref-p` value count; Berendsen thermostat/barostat avoided for new production runs (disclose if reproducing legacy work); `dt` matches constraints/HMR;
 - no unexplained `grompp` warning;
 - `mdout.mdp` contains intended ensemble, timestep, cutoffs, constraints and output cadence;
 - box geometry and periodicity fit the observable.
 
-## Smoke-test gate
+## Smoke test
 
 Every novel/generated setup gets a short, separately compiled run before expensive execution. It must exercise neighbor-list rebuilds, constraints/SETTLE, coupling, restraints/pull/walls/fields if present, expected output and intended CPU/GPU/domain decomposition. Reject on LINCS/SETTLE warning, NaN, runaway temperature/pressure, extreme box scaling, particle escape or topology/selection error.
 
-## Technical completion parser
+## Technical completion check
 
-```bash
-python tools/gromacs/scripts/parse_gromacs_log.py md.log --stage auto
-```
+Inspect `md.log` directly (or with a short Python check) for `Finished mdrun`, last logged step/time vs requested `nsteps`, fatal errors (`Fatal error`, `Segmentation fault`, `MPI_ABORT`, `Particle coordinate is nan`, `non-finite force`), constraint issues (`LINCS WARNING`, `SETTLE`, `Constraint error`), and controlled early-stop messages (including `Received the TERM/INT signal` and `-maxh` walltime stops such as `Run time exceeded ... hours, will terminate the run`). A `-maxh` stop writes `Finished mdrun` cleanly but is **resumable/incomplete**, not finished production sampling. Log evidence alone cannot prove equilibration or sampling.
 
-Exit codes: `0` = technically completed with no detected stability warning; `1` = completed/resumable but needs review; `2` = fatal/incomplete/unstable. The parser reports only log evidence and cannot prove equilibration or sampling.
+## Energy minimization checks
 
-## Energy minimization gate
+Require normal minimizer termination, declared force criterion (`Fmax`) reached or consciously accepted, finite energy/coordinates, no severe overlap, and sane final chemistry. Stopping because `nsteps` was exhausted is not convergence.
 
-Require normal minimizer termination, declared force criterion reached or consciously accepted, finite energy/coordinates, no severe overlap, and sane final chemistry. Stopping because `nsteps` was exhausted is not convergence.
-
-## Temperature equilibration gate
+## Temperature equilibration checks
 
 Evidence should include temperature around target after transient, plausible kinetic distribution, stationary potential energy, intended restraint energy behavior, no persistent COM drift or constraint warnings, and sane system-specific metrics such as protein core RMSD, ion coordination, membrane integrity or ligand-pocket contacts.
 
-## Pressure/density equilibration gate
+## Pressure/density equilibration checks
 
 For bulk NPT: density and volume/box dimensions plateau, pressure fluctuates around target without systematic drift, barostat is production-appropriate if used for production, no box collapse/expansion, and solute/solvent contacts remain sane.
 
 For membranes/interfaces/anisotropic cells also validate area per lipid, thickness/order, each box dimension, vacuum gap or interface position, leaflet composition and trapped water.
 
-## Production gate
+## Production readiness
 
 Before computing observables:
 

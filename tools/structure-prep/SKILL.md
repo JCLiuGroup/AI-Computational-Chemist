@@ -1,66 +1,29 @@
 ---
 name: structure-prep
-description: Prepare and convert atomistic structures before calculations. Use for CIF/POSCAR/CONTCAR/XYZ/PDB/MOL/SDF/SMILES handling, supercells, slabs, surface terminations, defects, substitutions, adsorbate placement, symmetry analysis, conformer generation, and charge/multiplicity determination for molecules.
+description: Prepare, convert, and sanity-check atomistic structures before calculations using pymatgen, ASE, and RDKit. Use for CIF/POSCAR/CONTCAR/XYZ/PDB/MOL/SDF/SMILES handling, supercells, slabs, surface terminations, defects, substitutions, adsorbate placement, symmetry analysis, conformer generation, and charge/multiplicity determination.
 ---
 
 # Structure Preparation
 
-Use pymatgen for periodic crystals/slabs/defects and RDKit for finite molecules and
-conformers.
-
-## Required inputs
-
-- Source structure or declared database/literature/manuscript evidence from which to
-  build it, plus provenance.
-- Requested operation and the scientific choices it introduces: cell/facet,
-  termination, site, defect, coverage, conformer, or periodicity.
-- For molecules, explicit charge and multiplicity with their origin.
+Use `pymatgen`/ASE for periodic crystals, slabs, interfaces, and defects, and `RDKit` for finite molecules and conformers. Write clean, task-specific Python scripts directly rather than rigid wrappers; geometric sanity checks and provenance matter most.
 
 ## Route map
 
-| Need | Load or run |
+| Need | Load |
 |---|---|
-| source, convert, build, or edit structures | `references/running.md` |
-| validate and release a candidate | `references/validation.md`; `scripts/audit_structure.py` |
-| review slab/surface/defect/adsorbate models | `procedures/research-orchestrator/references/model-structure-review.md` |
-| build slabs or enumerate adsorbate sites | `scripts/make_slab.py`; `scripts/place_adsorbate.py` |
-| make substitutions, vacancies, or interstitials | `scripts/dope_structure.py` |
-| convert formats or generate a molecular conformer | `scripts/convert_structure.py`; `scripts/smiles_to_xyz.py` |
-| troubleshoot geometry, symmetry, disorder, or embedding | `references/errors.md` |
-| consult upstream tools and databases | `references/resources.md` |
+| slab, defect, supercell, termination, stoichiometry, and periodic-modeling science | `knowledge/periodic-dft-modeling.md`; `knowledge/surface-thermodynamics.md`; `knowledge/periodic-electrostatics.md` *(check before building)* |
+| `pymatgen`/ASE slab/adsorbate/defect and `RDKit` conformer API gotchas | `references/running.md` |
+| geometric sanity checks, covalent-radius contacts, selective dynamics, and molecular checks | `references/validation.md` |
+| troubleshoot embedding, disordered CIFs, symmetry, or geometry failures | `references/errors.md` |
 
 ## Workflow
 
-1. Search only the project root/current working directory and user-explicit paths for
-   supplied structures. Otherwise declare the source and every reconstruction
-   assumption.
-2. Enumerate scientifically distinct candidates where termination, site, defect, or
-   conformer is unresolved; write derived structures to new paths.
-3. Validate after each operation. For surface/defect/adsorbate models, run
-   `scripts/audit_structure.py` and the model-structure review gate.
-4. Release only accepted candidates to the engine skill. Report paths, formula, atom
-   count, provenance, and assumptions.
+1. Search only the current working directory and user-explicit paths (`find . -maxdepth 3`); never scan `$HOME` or `/opt`. Otherwise declare database (MP/COD/ICSD/PubChem), literature, or builder provenance.
+2. Enumerate scientifically distinct candidates where termination, site, defect, or conformer is unresolved; always write derived structures to **new** paths (never overwrite a directory with calculation outputs).
+3. Run a short Python geometric sanity check after every coordinate/cell edit (`references/validation.md`) before handing off to `vasp`, `cp2k`, `gaussian`, `gromacs`, or `lammps`.
 
 ## Hard guardrails
 
-- Never invent lattice vectors, periodicity, atom identities, coordinates, charge, or
-  multiplicity.
-- Do not silently randomize scientific model choices; enumerate them or record the
-  evidence and rationale for one choice.
-- Match slab termination, stoichiometry, symmetry/asymmetry, and charge balance to the
-  declared chemical environment; disclose polarity, dipole, and correction risks.
-- Treat cell orientation, vacuum, contacts, periodic-image separation, and model cost
-  as release-gate checks, using the thresholds and exceptions in
-  `references/validation.md`.
-- Structure-generation code stops at candidates and audit artifacts. Before engine
-  handoff, enforce the boundary with
-  `procedures/research-orchestrator/scripts/check_structure_generator_boundary.py
-  --forbid-engine-inputs PATH/TO/SCRIPTS`; do not generate final engine/scheduler
-  inputs or submit jobs in the same call path.
-- Preserve originals. Give database-derived structures their entry ID and every
-  derived structure a provenance trail.
-
-## Handoff
-
-Route periodic DFT to `vasp`, molecular QC to `gaussian`, biomolecular/liquid/membrane
-MD to `gromacs`, and materials/reactive/MLP MD to `lammps`.
+- Never invent lattice vectors, periodicity, atom identities, coordinates, charge, or multiplicity.
+- Select slab terminations by top-layer coordination signature rather than builder list index; note that `get_slabs()` misses polar/non-stoichiometric surfaces.
+- Preserve originals untouched and record database entry IDs, species ordering, and assumptions.

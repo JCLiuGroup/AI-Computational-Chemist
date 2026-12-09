@@ -19,7 +19,7 @@ LMAXMIX   = 4           # 6 for f-electrons — required for +U density mixing
 
 **Array-length rule (the common bug):** `LDAUL`/`LDAUU`/`LDAUJ` must match **each calculation's own
 species list**. A gas-phase reference box without the +U element still needs correctly sized arrays
-(all `-1`/`0.0`) or the whole `LDAU` block removed — `uv run scripts/check_inputs.py` checks the lengths.
+(all `-1`/`0.0`) or the whole `LDAU` block removed — double-check array lengths against the POSCAR species list before submission.
 Never mix +U and non-+U total energies in one reaction expression without a documented correction.
 
 ## MAGMOM

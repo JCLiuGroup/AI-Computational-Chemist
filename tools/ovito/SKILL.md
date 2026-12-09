@@ -22,17 +22,15 @@ Use this skill when the task is visual inspection, publication-style rendering, 
 | install/check OVITO Python, build a pipeline, render images, analyze trajectories | `references/running.md` |
 | choose the right scientific figure path and quality floor before rendering | `knowledge/scientific-visualization.md` |
 | render atomistic structures as CPK, ball-and-stick, or quick ASE preview images | `references/structure-rendering.md` |
-| validate imported data, modifiers, image outputs, and quantitative summaries | `scripts/ovito_analyze.py`, `scripts/ovito_render.py`, then `references/validation.md` |
+| validate imported data, modifiers, image outputs, and quantitative summaries | `references/validation.md` |
 | headless import/render fails, modifiers give wrong counts, colors or PBC look wrong | `references/errors.md` |
-| official user manual, Python API, modifiers, PyPI/conda install pages | `references/resources.md` |
-| example contribution rules | `examples/README.md` |
 
 ## Workflow
 
 1. Confirm the source file and units with the engine skill that produced it.
 2. Load `running.md` for the matching task family.
-3. For quantitative analysis, run `ovito_analyze.py` on a small frame range first; inspect counts and warnings.
-4. For figures, run `ovito_render.py` and visually inspect the image before using it in a report.
+3. For quantitative analysis, write a small OVITO Python script and test on a small frame range first; inspect counts, per-particle properties/tables (e.g., `Coordination` and `coordination-rdf`), and warnings.
+4. For figures, write a reproducible OVITO Python (Tachyon) rendering script and visually inspect the image before using it in a report.
 5. Save the script, source file path, OVITO version, modifier parameters, frame range, and rendered/exported artifacts.
 
 ## Hard guardrails

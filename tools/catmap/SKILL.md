@@ -5,7 +5,7 @@ description: Build, run, validate, and troubleshoot CatMAP microkinetic models f
 
 # CatMAP
 
-CatMAP is an independent microkinetic modeling tool. Use VASP/VASPKIT skills to generate consistent free energies, then use this skill to encode the mechanism, solve the mean-field model, and analyze rates/coverages/selectivity.
+CatMAP is an independent microkinetic modeling tool. Use `tools/vasp` (including VASPKIT thermochemistry in `tools/vasp/references/vaspkit.md`) to generate consistent free energies, then use this skill to encode the mechanism, solve the mean-field model, and analyze rates/coverages/selectivity.
 
 ## Required inputs
 
@@ -18,15 +18,14 @@ CatMAP is an independent microkinetic modeling tool. Use VASP/VASPKIT skills to 
 
 | Situation | Go to |
 |---|---|
+| catalytic pathway balance, kinetic regimes, scaling, and free-energy conventions | `knowledge/reaction-kinetics.md`; `knowledge/catalytic-reaction-pathways.md`; `knowledge/thermochemistry-and-free-energy.md` *(check before setup)* |
 | install/check CatMAP, make `energies.txt`, `.mkm`, and `mkm_job.py`, run a model | `references/running.md` |
 | validate mechanism, thermodynamic consistency, outputs, coverages, rates, maps | `references/validation.md` |
 | solver failures, missing Shomate data, invalid reactions, convergence problems | `references/errors.md` |
-| official docs, examples, source, thermochemistry/scaling background | `references/resources.md` |
-| example conventions only | `examples/` |
 
 ## Workflow
 
-1. Build a balanced mechanism from the VASP surface-kinetics reference.
+1. Build a balanced mechanism following `knowledge/catalytic-reaction-pathways.md` and `knowledge/reaction-kinetics.md`.
 2. Assemble `energies.txt` with species names, site names, energies, frequencies, and references.
 3. Write `.mkm`: `rxn_expressions`, descriptors, species definitions, thermochemistry/scaler settings, numerical precision, and output variables.
 4. Run `mkm_job.py` with `ReactionModel`.

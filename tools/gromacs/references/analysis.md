@@ -124,6 +124,6 @@ Membrane metrics:
 
 Recommended sequence: make the complex whole, center on protein/complex, fit protein backbone/heavy atoms, compute ligand RMSD without ligand self-fit, analyze contacts/H bonds/salt bridges/waters/torsions, and inspect representative frames. Ligand RMSD alone is not a binding free energy.
 
-## Statistical release gate
+## Statistical readiness
 
 Every reported quantity states raw files and matching `.tpr`, equilibration cut, production interval, selections, PBC/centering/fitting/unwrapping, frame stride, formula, fit/integration window, units and block/replica uncertainty.

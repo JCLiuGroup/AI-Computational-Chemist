@@ -4,14 +4,16 @@
 
 ## Pre-run
 
-- Pair style + potential files exist; atom types map to the intended species (check masses!); units/atom_style consistent with the pair style (table in running.md).
+- Pair style + potential files exist; atom types map to the intended species (check masses and `pair_coeff` element order!); `units` and `atom_style` are consistent with the pair style (table in `running.md`).
+- Check `timestep` and thermostat/barostat damping constants against `units` (`real`: fs, `metal`: ps — a 1000× mismatch causes instant blowup; `Tdamp ≈ 100×dt`, `Pdamp ≈ 1000×dt` in *time* units, not steps).
+- Check data-file box bounds, periodic `boundary` flags, and molecular image flags (wrapped molecules across PBC cause `Bond atoms missing`).
 - Minimization succeeds before dynamics (`minimize 1.0e-8 1.0e-10 5000 50000`); a structure that won't minimize will not survive MD.
 - ReaxFF: `fix qeq/reaxff` present; ffield covers all elements and was fitted for this chemistry.
-- MLP pair styles: model validated for this composition/T-range (see `deepmd` or the relevant MLP skill).
+- MLP pair styles: model validated for this composition/T-range (`tools/deepmd/SKILL.md` for DeePMD; `knowledge/machine-learning-potentials.md` for MACE and other MLPs).
 
 ## Post-run
 
-Run `uv run scripts/parse_lammps.py log.lammps` — exits 0 only when all run segments completed cleanly; reports last thermo state, lost atoms, energy drift per segment.
+Inspect `log.lammps` directly (or with a short Python script) to verify every `run` segment ended cleanly with a `Loop time` footer (interrupted segments without `Loop time` are incomplete), zero `ERROR` / `Lost atoms` / `Non-numeric` lines, all finite thermo values (no `NaN`/`Inf`), and acceptable `TotEng` relative drift for NVE segments.
 
 ## Equilibration evidence (required before any production observable)
 

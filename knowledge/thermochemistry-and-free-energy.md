@@ -4,7 +4,7 @@
 
 Use this before combining numbers from CP2K, VASP, Gaussian, phonopy, Shermo, VASPKIT, or any other tool.
 
-For VASP-based workflows, this file defines the thermodynamic expression and consistency rules; the practical helper route for frequency/gas corrections is VASPKIT. After the expression is written, use `tools/vaspkit/references/thermochemistry.md` for VASPKIT 501/502 menus, selective-dynamics helper steps, gas `G(T,p)` tables, and validation/provenance expectations.
+For VASP-based workflows, this file defines the thermodynamic expression and consistency rules; the practical helper route for frequency/gas corrections is VASPKIT. After the expression is written, use `tools/vasp/references/vaspkit.md` for VASPKIT 501/502 menus, selective-dynamics helper steps, gas `G(T,p)` tables, and validation/provenance expectations.
 
 ## Write the expression first
 
@@ -22,8 +22,10 @@ Examples:
 ```text
 Delta E_rxn = sum(E_products) - sum(E_reactants)
 E_ads = E(slab + adsorbate) - E(clean slab) - E(gas adsorbate)
-G(T,p) = E_elec + ZPE + Delta H(T) - T S(T) + pV + corrections
+G(T,p) = E_elec + ZPE + Delta H(T) - T S(T) + corrections
 ```
+
+Here `Delta H(T) = Delta U_thermal(T) + pV` already includes the `pV` term (`k_B T` for an ideal gas); do not add `+ pV` a second time. For solids and bound adsorbates at ambient pressure, `pV` is negligible.
 
 ## Electronic energy is not always the reported free energy
 
@@ -47,7 +49,7 @@ For isolated molecules:
 - include symmetry number, rotational constants, and low-frequency treatment carefully;
 - report whether ideal-gas RRHO assumptions are used.
 
-For VASP gas-molecule frequency outputs, VASPKIT task 502 is the local helper route for temperature/pressure thermochemistry and chemical-potential tables; read `tools/vaspkit/references/thermochemistry.md` before running it and reconcile the output convention with the formula here.
+For VASP gas-molecule frequency outputs, VASPKIT task 502 is the local helper route for temperature/pressure thermochemistry and chemical-potential tables; read `tools/vasp/references/vaspkit.md` before running it and reconcile the output convention with the formula here.
 
 Low-frequency modes can dominate entropy. Hindered-rotor/quasi-RRHO corrections may be better than raw harmonic oscillator entropy for floppy molecules.
 

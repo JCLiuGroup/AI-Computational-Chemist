@@ -5,7 +5,7 @@
 Tool-agnostic science and practice — the *meaning* of these quantities and how to argue with
 them. The same interpretation applies whatever code produced the files; *how to run* each task
 (INCAR tags, `bader`, `LOCPOT` averaging, `PARCHG`, CP2K Molden/cube/PDOS print sections) is in the engine skills (`tools/vasp/references/dos-band.md`,
-`tools/vasp/references/electronic-analysis.md`, `tools/cp2k/references/electronic-analysis.md`; `tools/vaspkit` for menu extraction). Starting
+`tools/vasp/references/electronic-analysis.md`, `tools/cp2k/references/electronic-analysis.md`; `tools/vasp/references/vaspkit.md` for menu extraction). Starting
 points to adapt, not fixed rules.
 
 **Electronic analysis is an evidence chain, not a single post-processing command.** A Bader
@@ -74,13 +74,13 @@ Rules:
 
 For PAW/Bader workflows, use the all-electron reference density when making charge-state claims. For localized-basis workflows, remember that Mulliken/Lowdin-style populations can change substantially with basis choice.
 
-**Supported metals on reducible oxides are a known trap.** Net charges are often *small* (≲ 0.1 e) and a *weak* discriminator — the per-atom spread within one metal cluster can exceed the difference between the structures being compared, so a small positive value is not evidence of a cationic state. Require ≥ 2 observables and prefer one anchored to experiment (an adsorbate stretch frequency that maps to IR/DRIFTS often separates oxidation states more cleanly than the charge itself). And mind the geometry: a metal atom relaxed *into* an O-vacancy captures the vacancy electrons and comes out *anionic* — a cationic (Mδ⁺) reference must be the metal bonded to surface O, not sitting in the vacancy.
+**Supported metals on reducible oxides are a known trap.** Net charges are often *small* (≲ 0.1 e) and a *weak* discriminator — the per-atom spread within one metal cluster can exceed the difference between the structures being compared, so a small positive value is not evidence of a cationic state. Require ≥ 2 observables and prefer one anchored to experiment (an adsorbate stretch frequency that maps to IR/DRIFTS often separates oxidation states more cleanly than the charge itself). And mind the geometry: a metal atom relaxed *into* an O-vacancy often captures vacancy electrons and can appear reduced or anionic—though excess charge may instead remain on support polarons or delocalize, so check spin density and support-cation moments rather than assuming the charge state. A cationic (Mδ⁺) reference typically has the metal bonded to surface O rather than sitting in an O-vacancy.
 
 **The surface termination (and the O chemical potential it implies) sets the metal's oxidation state — match it to the experiment, not to the most convenient cut.** The single most consequential model choice for a supported-metal oxidation-state claim is *which surface you put the metal on*, and it is easy to get wrong because the "default" cut is usually the reducing one:
 
 - A metal adatom on a **clean cation-terminated or stoichiometric** oxide slab generally relaxes to a **reduced, metal-coordinated** species (short M–support-cation bonds, near-zero/negative charge) — even when the real catalyst, formed/operated under **oxidizing** conditions, hosts an **oxidized M–Oₙ** site. The clean-slab adatom is then the *wrong oxidation state*, and its binding energies / charges answer a different question than the one asked.
 - If the experiment forms or operates the metal under an oxidizing μ_O (calcination in air, O-rich/aqueous/hydroxylated conditions), model the **O-terminated / O-rich (or hydroxylated) surface** so the metal can adopt its oxidized coordination (e.g. M bonded to 4 surface O), and reference energetics to the appropriate oxidizing reservoir (an oxide-gas species such as MOₓ(g), or μ_O fixed by T,p) rather than to a bare metal atom. See `surface-thermodynamics.md` ("single-atom and defect stability diagrams", "volatile metal-oxide reservoirs and atom trapping").
-- Symmetric trap on the reduced side: a metal in an O-vacancy (above) comes out anionic. Between these, the *physically correct* termination is fixed by the synthesis/operating chemistry — decide it explicitly at planning time; do not let the lowest-effort termination silently decide the oxidation state for you.
+- Symmetric trap on the reduced side: a metal in an O-vacancy (above) can capture vacancy electrons and appear reduced or anionic, depending on whether the excess charge localizes on the metal or on support polarons. Between these, the *physically correct* termination is fixed by the synthesis/operating chemistry — decide it explicitly at planning time; do not let the lowest-effort termination silently decide the oxidation state for you.
 
 ## Charge-density difference
 

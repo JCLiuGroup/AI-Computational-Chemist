@@ -5,21 +5,15 @@
 ## Preflight (after the engine skill's scientific preflight passed)
 
 - Target `~/.cluster-agents.md` read in the current execution context before preparing
-  or submitting the job script. If `.research/` is in use, register an accepted
-  `cluster-guide-read` artifact and list it in the engine/HPC task inputs so
-  `check_pre_submit.py` can enforce it. The evidence file records only the guide path,
-  target host/context, read timestamp, guide size, and site settings used; it must not
-  copy private guide contents. The execution owner or a dedicated pre-submit/bootstrap
-  task normally produces this artifact; `external` is acceptable for a read recorded
-  before `.research/` existed. For remote guide reads, include the remote `stat` size or
-  hash command output as process evidence; the hook cannot independently re-stat the
-  remote file unless it is running in that remote context.
+  or submitting the job script; never copy private cluster credentials or host details
+  into the repo or reports.
 - Working directory confirmed, writable, and on a filesystem visible to compute nodes.
-- Executable/module available in the *compute* environment, not just the login node (`module avail`, or a 1-minute test job).
+- Executable/module available in the *compute* environment, not just the login node (`module avail`, or a 1-minute test job). For Python analysis/structure scripts, use `python3` or the site's scientific conda/venv Python listed in `~/.cluster-agents.md`—never assume bare `python`, `uv`, or scientific packages (`numpy`/`ase`/`pymatgen`/`matplotlib`) exist on system PATH.
 - Slurm scripts make `--dry-run` exit before modules or launchers and reject direct
   execution without `SLURM_JOB_ID`; use `sbatch --test-only job.sh` for the real
   scheduler preflight.
-- Resource request matches the engine's parallelization: VASP `NCORE`/`KPAR` vs cores and k-points; GROMACS MPI/OpenMP/GPU layout; LAMMPS MPI ranks; Gaussian = single node with `%nprocshared` = requested cores.
+- Resource request matches both the engine's parallelization and partition-specific scheduler rules: VASP `NCORE`/`KPAR` vs cores and k-points; GROMACS MPI/OpenMP/GPU layout; LAMMPS MPI ranks; Gaussian = single node with `%nprocshared` = requested cores. Many GPU partitions auto-bind CPUs/tasks per GPU and reject manual `--cpus-per-task`, `--ntasks`, or multi-partition lists—follow `~/.cluster-agents.md` and verify with `sbatch --test-only`.
+- Queue and per-user submission limits (`AssocMaxSubmitJobLimit`, QOS caps) checked before launching large batches; split into staged waves or job arrays rather than flooding the scheduler.
 - GPU jobs: the script uses a GPU-enabled build of the engine, requests the intended GPU type/count, matches MPI ranks to the engine's GPU model (see the engine skill's GPU reference), and passes `sbatch --test-only` on the target partition. On mixed GPU partitions, untyped `--gpus=N` is not enough unless the cluster guide says it is safe.
 - Walltime ≥ 2× the estimate; checkpointing enabled for runs that might exceed it (CONTCAR/WAVECAR, GROMACS `.cpt`, LAMMPS restart, .chk).
 - Scratch/quota checked for WAVECAR-, CHGCAR-, or trajectory-heavy jobs.
@@ -31,22 +25,20 @@
 
 ## Immediately after submission or launch (non-optional)
 
-Record into `workflow.md` (if one exists) and the session report:
+Record into `RUNLOG.md` (if one exists) and the session summary:
 
 - scheduler job ID, or scheduler-free PID plus command/log/workdir
 - the first-minutes check: stderr + engine output scanned for input errors — catching a doomed job early saves the whole walltime.
 
 ## Before declaring a job "done"
 
-Scheduler `COMPLETED` ≠ success. The engine's own parser (`tools/vasp/scripts/parse_vasp.py`, etc.) decides whether the calculation is usable; the scheduler only tells you the process exited.
+Scheduler `COMPLETED` ≠ success; it only tells you the process exited. Inspect the engine's actual output files (e.g., `OUTCAR`, `md.log`, Gaussian `.log`, `log.lammps`, CP2K `.out`) and verify the convergence evidence relevant to the task and the scientific claim.
 
-Reach that `COMPLETED` reliably with `scripts/wait_for_job.sh` (it confirms the terminal state via `sacct`, so a transient `squeue` hiccup can't fake "done"), **then** run the engine parser. A job leaving the queue is never, by itself, evidence of convergence.
+For Slurm, `scripts/wait_for_job.sh` confirms the terminal state via `sacct`, so a transient `squeue` hiccup cannot by itself establish "done". Then inspect the engine evidence directly. A job leaving the queue is never, by itself, evidence of convergence.
 
 **Do not hand-roll `until [ -z "$(squeue -h -j ID)" ]; do sleep; done`.** A single transient empty `squeue` poll (ssh drop, slurmctld timeout) then reads as "job done" and fires analysis on a still-running or unconverged job — this is a real failure mode that shipped numbers from an incomplete run. `wait_for_job.sh` already debounces exactly this; use it.
 
 For a scheduler-free run, first verify the recorded PID and command/workdir. A live
 process is still running; a missing process is only an exit signal. Inspect its log and
-expected files, then run the engine parser. Never infer convergence from a vanished PID
-or a closed tmux/SSH session. When `.research/` is active, reconcile the task lease and
-registered `job-record` artifact using the legal task/artifact status mapping in
-`references/running.md`; do not create a scheduler-attempt record for a bare PID.
+expected output files directly. Never infer convergence from a vanished PID or a closed
+tmux/SSH session.

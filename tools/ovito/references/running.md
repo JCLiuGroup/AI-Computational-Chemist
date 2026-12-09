@@ -55,12 +55,7 @@ The pipeline is lazy: modifiers are applied when `compute()` or `export_file()` 
 
 ## Rendering pattern
 
-```bash
-# `uv run` resolves the inline ovito dep into an isolated, cached env — no global install.
-uv run tools/ovito/scripts/ovito_render.py input.dump output.png --frame 0 --width 1600 --height 1200
-```
-
-For static structure figures, including CPK-filled views, ball-and-stick views, and ASE preview images, see `structure-rendering.md`.
+Write a short OVITO Python script using `import_file`, `Viewport`, and `TachyonRenderer` (see concrete CPK, ball-and-stick, and ASE preview templates in `references/structure-rendering.md`).
 
 For final figures:
 
@@ -70,11 +65,7 @@ For final figures:
 
 ## Batch trajectory analysis
 
-```bash
-uv run tools/ovito/scripts/ovito_analyze.py dump.lammpstrj summary.json --modifier ptm --frames 0:100:10
-```
-
-Use coarse frame sampling first. Full trajectories can be expensive and should be run through scheduler-aware execution for large files.
+Loop over sampled frames in a short OVITO Python script (`pipeline.compute(frame)`), explicitly exporting the quantities needed (`data.attributes`, per-particle properties such as `Coordination`, and `data.tables['coordination-rdf']` when running `CoordinationAnalysisModifier`). Use coarse frame sampling first; full trajectories can be expensive and should run through the cluster scheduler for large files.
 
 ## Data provenance
 

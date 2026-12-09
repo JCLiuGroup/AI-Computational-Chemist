@@ -179,19 +179,19 @@ E_corr = E_VASP + q*FERMI_SHIFT - q*(Efermi + FERMI_SHIFT)
 
 Keep the sign convention with the spreadsheet or script that generated the analysis. Under this convention the expression is algebraically equivalent to `E_VASP - q*Efermi`, but the unsimplified form is easier to audit because it exposes the two quantities extracted from VASP output.
 
-Fit the corrected energies to a capacitor-like parabola:
+Fit the Legendre-transformed (grand-potential-like) corrected energy against potential:
 
 ```text
 E_corr(U) = a*U^2 + b*U + c
 ```
 
-or equivalently:
+Because `E_corr(U) = E_fixed(q) - q*mu_e` is Legendre-transformed to fixed potential (with `q = NELECT - NELECT_PZC`, electrode net charge `Q = -e*q`, `dE_corr/dU = -Q`, and `d^2E_corr/dU^2 = -C < 0`), the capacitor form opens **downward** (`a = -0.5*C < 0`):
 
 ```text
-E_corr(U) = 0.5*C*(U - U_PZC)^2 + E_PZC
+E_corr(U) = -0.5*C*(U - U_PZC)^2 + E_PZC
 ```
 
-The potential of zero charge is the neutral-charge potential in a direct scan, or the minimum of the fitted parabola when using the capacitor form. Curvature gives an effective capacitance under the chosen model. Adsorption energies at constant potential should be obtained by evaluating two fitted curves at the same `U` and then subtracting, not by subtracting raw fixed-charge points that sit at different potentials.
+Do not confuse this with fixed-charge stored energy `+0.5*Q^2/C`, which is a minimum; the potential-controlled grand potential has a **maximum** at the PZC (`a < 0`, `C = -2*a > 0`). The potential of zero charge is the neutral-charge potential in a direct scan, or the vertex (maximum) of the fitted downward parabola when using the capacitor form. Adsorption energies at constant potential should be obtained by evaluating two fitted curves at the same `U` and then subtracting, not by subtracting raw fixed-charge points that sit at different potentials.
 
 This workflow is related to homogeneous-background and Poisson-Boltzmann implicit-electrolyte approaches: the charged slab is stabilized by a compensating continuum charge rather than by explicit ions. It is not the same as a VASPsol++ `EFERMI_ref` calculation, where the calculation directly targets an electron chemical potential and reports a grand-potential-like quantity.
 

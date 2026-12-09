@@ -16,7 +16,8 @@ Look up the exact string from stdout/OUTCAR before changing anything. Apply ONE 
 | `VERY BAD NEWS! internal error in subroutine SGRCON/IBZKPT` | symmetry detection failure | `SYMPREC=1E-4` (or 1E-6 the other way); last resort `ISYM=0` |
 | `internal error in subroutine PRICEL` | supercell with broken symmetry confuses primitive-cell detection | `ISYM=0`, or rebuild the cell cleanly |
 | `RHOSYG internal error` / `POSMAP internal error` (VASP 6) | symmetrization tolerance | `SYMPREC=1E-4`; then `ISYM=0` |
-| `Tetrahedron method fails` | `ISMEAR=-5` with < 4 irreducible k-points or during cell change | `ISMEAR=0` (relax) and keep `-5` only for the final static/DOS on a dense mesh |
+| `Tetrahedron method fails` / `WARNING: DENTET` | `ISMEAR=-5` with < 4 irreducible k-points, wrong k-mesh, or during cell change | `ISMEAR=0` (relax) and keep `-5` only for the final static/DOS on a dense mesh |
+| `FEXCP:` / `FEXCF:` | extreme local charge density (atomic overlap), corrupted density, or incompatible POTCAR/XC grid | inspect structure for overlapping atoms first; delete stale CHGCAR/WAVECAR; verify POTCAR/XC settings and `PREC` |
 | `ZPOTRF` (LAPACK) during relaxation | atoms collided — structure exploded | inspect trajectory (XDATCAR); restart from last sane geometry with smaller `POTIM` (0.1–0.2) |
 | `inverse of rotation matrix was not found` | distorted/least-squares cell + symmetry | `ISYM=0` |
 | segfault / OOM with no VASP message | memory: too many bands per core, huge FFT grids | raise nodes or lower `KPAR`; set `NCORE` to cores-per-node; check `PREC`/NG*F |
@@ -71,7 +72,7 @@ A metal atom or cluster on a magnetic, partly-reduced oxide (hematite, magnetite
 
 A physisorbed or weakly-bound adsorbate (a methyl/hydroxyl rotor, a tilting H₂O, a floppy chain) keeps a residual force on its soft rotational/translational modes long after the binding is set, so a plain `EDIFFG` relaxation runs to `NSW` without `reached required accuracy`. Recipe:
 
-1. Confirm the residual is on the adsorbate's **soft modes**, not the binding bond or the slab — read per-atom forces (`parse_vasp.py`). If the binding atom or a slab atom is above `|EDIFFG|`, it's a real non-convergence (fix that), not a soft mode.
+1. Confirm the residual is on the adsorbate's **soft modes**, not the binding bond or the slab — inspect per-atom forces in the final `TOTAL-FORCE` block of `OUTCAR`. If the binding atom or a slab atom is above `|EDIFFG|`, it's a real non-convergence (fix that), not a soft mode.
 2. Lower the electronic floor so forces aren't noise-limited: `EDIFF=1E-6`; switch to `IBRION=1` (RMM-DIIS) near the minimum — better than CG on a flat soft mode.
 3. Do **not** read a *still-descending* energy as a plateau — keep relaxing until dE < ~1 meV/step **and** non-monotonic; a slow one-way drift is unfinished.
 4. If forces still linger only on the soft mode at a genuinely stationary energy, accept under the **narrow exception in `validation.md`** and **disclose the residual in the deliverable**. Do **not** loosen `EDIFFG` to manufacture `reached required accuracy`, and do not strip the caveat.

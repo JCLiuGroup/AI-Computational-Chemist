@@ -2,125 +2,11 @@
 
 > Load this when: preparing DeepMD datasets, writing `input.json`, training/freezing/compressing/testing a DP model, or deploying it in LAMMPS.
 
-## Workflow shape
+## Label filtering & `dpdata` conversion
 
-```text
-define target simulation -> generate at least 10000 filtered DFT/AIMD labels by default
-  -> convert with dpdata -> count/filter frames -> split train/validation/test
-  -> train a DP model -> freeze/compress -> dp test on held-out data with detail files
-  -> lcurve/parity plots -> DFT-all descriptor PCA -> automatic DeepMD QA verdict
-  -> deploy in LAMMPS
-  -> physics/stability checks -> add more AIMD labels if needed
-```
+Keep one consistent DFT method fingerprint across all chunks (`knowledge/machine-learning-potentials.md`). Filter out unconverged SCF steps and numerical artifacts before conversion (inspect force outliers before discarding—rare reactive/barrier frames may be essential), and split correlated AIMD trajectories by trajectory, source, or separated temporal blocks—not random frame shuffles.
 
-For DPMD production work the default shape is AIMD-first: run enough AIMD/DFT sampling
-across relevant initial models and temperatures, train the DP force field, then use
-LAMMPS for longer MD. If the target is high-temperature diffusion, transport, or
-reactive sampling, include high-temperature AIMD or annealing frames; do not train only
-on low-temperature structures and then run hot DPMD.
-
-## One-chain execution default
-
-DeepMD is a fixed chain by default, not an interactive QA mode. Once DFT labels have
-been converted and split into DeepMD `npy` datasets, continue through training,
-freezing, held-out testing, required plots, DFT-all PCA, and the machine QA verdict in
-one local command or one submitted job. Do not pause after `lcurve`, `dp test`, parity
-plotting, or PCA just to ask the user whether to continue. Stop only when a command
-fails, required data are missing, a real scientific choice is unresolved, or a
-long/expensive DPMD submission has not already been approved.
-
-Use the chain runner inside the DeepMD environment or inside the cluster batch script:
-
-```bash
-python tools/deepmd/scripts/run_deepmd_chain.py \
-  --run-dir <deepmd-run-dir> \
-  --data-root data
-```
-
-For an already trained model, keep the same diagnostics and skip only the completed
-compute phases:
-
-```bash
-python tools/deepmd/scripts/run_deepmd_chain.py \
-  --run-dir <deepmd-run-dir> \
-  --data-root data \
-  --skip-train \
-  --skip-freeze
-```
-
-The runner performs:
-
-```text
-dp train input.json
-  -> dp freeze -o graph.pb
-  -> dp test on every discovered test split with aggregated detail_file.* outputs
-  -> plot_deepmd_postprocess.py
-  -> deepmd_descriptor_pca.py over DFT train/val/test frames
-  -> check_deepmd_qa.py --json
-  -> analysis/deepmd_chain/deepmd_chain_summary.json
-```
-
-It discovers common `data/<split>/<system>/set.000` and
-`data/<system>/<split>/set.000` layouts. Use repeated `--test-system <path>` only when
-the held-out test dataset uses a nonstandard directory name. If the DeepMD Python can
-load the model but lacks `matplotlib`, pass a plotting-capable interpreter with
-`--plot-python <python>` for lcurve/parity plots and `--pca-plot-python <python>` for
-the PCA figure, or run individual helpers only for debugging.
-
-## Label generation and dataset design
-
-Default bootstrap strategy:
-
-- Prefer more VASP/CP2K AIMD labels from several physically plausible initial models
-  and several temperatures over a default 4-model committee active-learning loop.
-- Unless there is a documented special reason, assemble at least `10000` filtered
-  DFT-labeled frames before the first split and production training. This is a default
-  floor for usable DeepMD bootstrap data, not a guarantee of sufficiency.
-- Use different initial structures to cover composition/order/defect/interface or
-  adsorption motifs that the final DPMD may visit. Do not let one relaxed minimum define
-  the whole training distribution.
-- Use different temperatures to cover the intended production range and nearby higher
-  energy configurations. For high-temperature production, include AIMD at or above that
-  temperature.
-- Keep the DFT label method identical across all AIMD chunks. More frames with mixed
-  functionals, POTCARs, k policies, or convergence settings are worse than fewer
-  consistent labels.
-- Count only converged, chemically sensible frames after filtering. Raw AIMD step count
-  is not the dataset size if some electronic steps failed, structures decomposed, or
-  duplicate/equilibrating frames are discarded.
-- If the project deliberately starts below `10000` labels because the system is
-  unusually expensive, the request is only a smoke test/pilot, or the user asked for a
-  quick run, record that exception and keep the model out of production reporting until
-  more labels are added.
-- Only switch to 4-model committee/DP-GEN-style active learning when the user requests
-  it, when DPMD exploration is the project goal, or when held-out/physics checks show a
-  clear extrapolation gap that targeted AIMD cannot cover efficiently.
-
-Typical sources:
-
-- VASP AIMD/relax outputs: `OUTCAR` with converged electronic steps.
-- CP2K AIMD outputs: use the matching dpdata format.
-- Deliberate perturbations: rattled structures, strained cells, vacancies, surfaces, interfaces, and high-temperature snapshots.
-
-Sampling strategies:
-
-- Anneal from low to high temperature, such as 100 K to the upper target temperature, to sample a broad part of the potential-energy surface.
-- Run multiple constant-temperature trajectories covering the target range, such as
-  600, 800, 1000, 1200, and 1400 K for high-temperature diffusion or transport studies.
-- Add new AIMD data when validation shows gaps: under-covered structures,
-  high-temperature failure, unstable DPMD, poor held-out errors by source, or physics
-  checks that disagree with DFT. Model deviation/DP-GEN can automate this loop, but is
-  not the default path because 4-model committee training is usually slower.
-
-Hard filter before conversion:
-
-- Remove unconverged or chemically nonsensical frames.
-- Keep DFT settings consistent across all chunks.
-- Record structure source, temperature, timestep, frame stride, and DFT settings for each system.
-
-## Convert labels with dpdata
-
-Single VASP trajectory:
+Single VASP or CP2K trajectory:
 
 ```python
 import dpdata
@@ -149,7 +35,17 @@ data600.append(data1400)
 data600.to_deepmd_npy("all_data")
 ```
 
-Train/validation split:
+Choose the split before training. For correlated AIMD/relaxation data, split by
+trajectory, source, structural family, or temporal blocks with a suitable separation
+buffer, rather than distributing adjacent frames randomly. Keep duplicates and related
+configurations together. Match the split to the intended claim: interpolation within
+known conditions versus transfer to a new phase, temperature, or source.
+
+Random frame splitting is appropriate only for effectively independent samples. In the
+example below, `OUTCAR` is the remaining train/validation pool **after** an independent
+final test set has been reserved elsewhere; it is not a three-way split of a raw
+correlated trajectory. Use validation for model selection and keep the final test set
+out of training, tuning, and data-selection decisions.
 
 ```python
 import numpy as np
@@ -166,7 +62,7 @@ data.sub_system(idx_val).to_deepmd_npy("validation_data")
 ```
 
 For multiple converted `deepmd/npy` folders, count filtered labeled frames before
-splitting/training:
+splitting/training; this is an inventory, not a readiness threshold:
 
 ```python
 import dpdata
@@ -178,8 +74,6 @@ systems = [
     "data/model_B_1000K",
 ]
 nframes = sum(len(dpdata.LabeledSystem(path, fmt="deepmd/npy")) for path in systems)
-if nframes < 10000:
-    raise SystemExit(f"Need >=10000 filtered DFT frames by default; found {nframes}")
 print(f"filtered DFT-labeled frames: {nframes}")
 ```
 
@@ -264,28 +158,25 @@ Key choices:
 - `resnet_dt`: compression support depends on model/version; if compression is required, test early with the intended settings.
 - `numb_steps`: use short exploratory runs first; final models are commonly much longer than a smoke test.
 
-## Dataset distribution map after training
+## Optional dataset distribution map
 
-After the first model is trained, frozen, and tested, make a descriptor PCA map over all
-compatible DFT-labeled `train`, `val`, and `test` split frames before LAMMPS handoff or
-report use. Color by split at minimum and keep source/system labels in sidecar data.
-This is mandatory for the fixed DeepMD QA package even when the dataset comes from only
-one apparent family; it is the fastest way to catch duplicated, missing, or
-non-representative validation/test splits.
+Use a descriptor PCA map when source overlap, missing environments, or redundant
+sampling is hard to diagnose from the dataset inventory and errors. Color by split and
+source/system, and inspect important phases or events separately. PCA can suggest a
+coverage gap; it cannot prove accuracy, detect every duplicate, or establish temporal
+independence. It is not a general prerequisite for DPMD or reporting.
 
 A practical DeepMD-specific method is to short-train a DPA1/attention descriptor model,
-freeze it as `graph-dpa1.pb`, extract `eval_descriptor()` embeddings for every
-`deepmd/npy` dataset, and plot a 2D PCA colored by data source. When a trained
-production model already exposes useful descriptors, it may be reused for this
-diagnostic if the summary states that choice. See `references/dataset-embedding.md` for
-the full workflow and caveats.
+freeze it as `graph-dpa1.pb`, and extract `eval_descriptor()` features for the chosen
+compatible datasets. A trained production model may instead supply useful descriptors;
+record which model and preprocessing were used. See `references/dataset-embedding.md`
+for commands, pooled/flat feature choices, and `set.000`/type-map handling caveats.
+The short embedding model is not a production potential.
 
-This embedding model is deliberately short-trained and is not a production potential.
-Use it to decide whether the dataset distribution is reasonable, whether validation/test
-sets really probe distinct regions, and where the next AIMD labels should come from.
-For very heterogeneous data, the same diagnostic can also be run before committing to a
-long final training job. Optional DPMD trajectory overlays can be plotted after
-production runs, but they do not replace the required DFT train/val/test PCA.
+During data selection, use training/validation coverage maps; preserve the final test
+set for evaluation rather than tuning. A final audit may include test data, and later
+DPMD trajectory overlays can help locate new environments. Coverage maps are optional
+diagnostics and do not substitute for held-out accuracy or split-independence checks.
 
 ## Training, restart, freeze, compress, test
 
@@ -321,72 +212,18 @@ dp test -m graph-compress.pb -s ./test_data -n 0 -d detail_file
 
 `dp test` reports energy RMSE, energy RMSE per atom, force RMSE, and virial RMSE. For
 many condensed-phase production models, values on the order of a few `meV/atom` and
-~`0.1 eV/A` are common starting points; whether that is acceptable depends on the
-downstream observable and validation gates.
+~`0.1 eV/A` are common starting points; whether that is acceptable depends on subgroup
+errors, the downstream observable, and physics/stability evidence.
 
-## Automatic post-training diagnostics
+## Post-training diagnostics
 
-Before deploying the model in LAMMPS DPMD or using it in a report, the default is to run
-the one-chain command above and let it produce the fixed diagnostics plus a
-machine-readable verdict. The individual helper commands below are fallback/debug
-commands for rerunning one part of the chain, not approval breakpoints:
+Plot the diagnostics relevant to the claim with a short Python/Matplotlib script:
 
-```bash
-uv run tools/deepmd/scripts/plot_deepmd_postprocess.py \
-  --work-dir <deepmd-run-dir> \
-  --lcurve lcurve.out \
-  --detail-prefix detail_file \
-  --fig-dir figures \
-  --out-dir analysis/deepmd_postprocess
+- **Learning curve (`lcurve.out`)**: parse columns **by the header names** (not fixed column indices, because layouts differ when validation data are absent or virial loss is enabled).
+- **Held-out parity and force-residual plots**: from `dp test -d detail_file`, stratified by data source, phase, temperature, or key event subgroup so minority failure modes are not masked by global RMSE.
+- **Optional descriptor PCA (`references/dataset-embedding.md`)**: helpful for spotting coverage gaps or split overlap when needed; always iterate over every `set.*` shard (not just `set.000`) and verify matching `type_map`.
 
-uv run tools/deepmd/scripts/deepmd_descriptor_pca.py \
-  --model <deepmd-run-dir>/graph.pb \
-  --data-root <deepmd-run-dir>/data \
-  --out-dir analysis/deepmd_descriptor_pca_dft_all \
-  --figure figures/deepmd_descriptor_pca_dft_all.png
-
-uv run tools/deepmd/scripts/check_deepmd_qa.py \
-  --project-root . \
-  --model <deepmd-run-dir>/graph.pb \
-  --postprocess-summary analysis/deepmd_postprocess/postprocess_summary.json \
-  --pca-summary analysis/deepmd_descriptor_pca_dft_all/summary.json
-```
-
-Expected reportable artifacts:
-
-- `deepmd_lcurve_energy_force_lr.png`: train/validation energy and force RMSE plus learning rate.
-- `deepmd_dp_test_energy_parity.png`: held-out DFT-vs-DP energy parity.
-- `deepmd_dp_test_force_parity.png`: held-out DFT-vs-DP force-component parity.
-- `deepmd_dp_test_force_residual_hist.png`: held-out force residual distribution.
-- `deepmd_descriptor_pca_dft_all.png`: descriptor PCA for all compatible DFT
-  `train`, `val`, and `test` frames.
-- `analysis/deepmd_postprocess/postprocess_summary.json` and
-  `analysis/deepmd_descriptor_pca_dft_all/summary.json`: machine-readable provenance,
-  frame counts, plotted files, and exclusions.
-
-If the run is inside a preconfigured DeepMD conda/module environment and `uv` cannot
-resolve `deepmd-kit`, run the same scripts with that environment's `python`. If that
-DeepMD environment can load the model but lacks `matplotlib`, run the PCA in two steps:
-
-```bash
-<deepmd-python> tools/deepmd/scripts/deepmd_descriptor_pca.py \
-  --model <deepmd-run-dir>/graph.pb \
-  --data-root <deepmd-run-dir>/data \
-  --out-dir analysis/deepmd_descriptor_pca_dft_all \
-  --figure figures/deepmd_descriptor_pca_dft_all.png \
-  --skip-plot
-
-uv run tools/deepmd/scripts/deepmd_descriptor_pca.py \
-  --out-dir analysis/deepmd_descriptor_pca_dft_all \
-  --figure figures/deepmd_descriptor_pca_dft_all.png \
-  --skip-extract --skip-pca
-```
-
-Keep the command, environment, and summaries as provenance. Apply the maturity and
-legal `.research` status mapping in `references/validation.md`; `pilot/incomplete` is
-never a persisted workflow status. A passing verdict permits technical handoff to the
-next approved stage; it does not replace physics/stability checks for the target
-observable.
+Always freeze a new model filename (or explicitly replace the old one) after retraining so `dp test` and LAMMPS never evaluate a stale `graph.pb`. Keep commands, model paths, split records, and dataset inventories as provenance.
 
 ## LAMMPS DPMD deployment
 

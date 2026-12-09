@@ -13,14 +13,13 @@ This note records a command-line PyVista workflow for VASP volumetric data. It i
 | 2D arbitrary-plane charge slice | `pymatgen` + `scipy.ndimage.map_coordinates` + Matplotlib | Useful for planes defined by chemically important atoms, e.g. metal-C-O |
 | atomistic structure rendering only | OVITO or ASE | Load `tools/ovito/references/structure-rendering.md`; PyVista is mainly for volumetric fields |
 | charge post-processing and planar averages | VASPKIT / VTST scripts | Use structured tools for density subtraction and planar averages, then visualize the resulting file |
-| VASPKIT-generated volumetric outputs | `tools/vaspkit/references/electronic-analysis.md`, then PyVista | Generate real-space wavefunction files, spin density, and charge-density differences with VASPKIT; this file covers rendering once the CHGCAR-like file exists |
+| VASPKIT-generated volumetric outputs | `references/vaspkit.md`, then PyVista | Generate real-space wavefunction files, spin density, and charge-density differences with VASPKIT; this file covers rendering once the CHGCAR-like file exists |
 
-Recommended isolated Python environment:
+Recommended isolated Python environment (use the site's scientific `conda`/`venv` environment or create a local venv with `python3`):
 
 ```bash
-module load uv
-uv venv .venv-vis
-uv pip install --python .venv-vis/bin/python pymatgen pyvista vtk scipy matplotlib pillow
+python3 -m venv .venv-vis
+.venv-vis/bin/pip install pymatgen pyvista vtk scipy matplotlib pillow
 ```
 
 On headless machines, VTK may warn about a missing `DISPLAY` even when off-screen rendering succeeds. Treat that as a warning only if the PNG is written and a nonblank image check passes.
@@ -46,7 +45,7 @@ Use exactly equal positive and negative isosurface magnitudes unless there is a 
 
 ## Reading a CHGCAR-like file
 
-`pymatgen.io.vasp.outputs.Chgcar` can read normal `CHGCAR`-format volumetric files, including many VASPKIT outputs. VASPKIT menu selection and automation belong in `tools/vaspkit/references/electronic-analysis.md`; this file starts after the CHGCAR-like output file exists. Common examples are:
+`pymatgen.io.vasp.outputs.Chgcar` can read normal `CHGCAR`-format volumetric files, including many VASPKIT outputs. VASPKIT menu selection and automation belong in `references/vaspkit.md`; this file starts after the CHGCAR-like output file exists. Common examples are:
 
 - VASPKIT 511 wavefunction real-space files, such as `WFN_REAL_B0005_K0001.vasp`
 - VASPKIT 312 spin-density output

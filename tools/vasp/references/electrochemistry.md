@@ -37,7 +37,7 @@ Rules:
 
 Gas/liquid references should be computed or imported with the same DFT convention and documented thermochemical corrections. For OER/ORR, back-calculate O2 from H2O/H2 and 4.92 eV unless intentionally using a different thermodynamic cycle.
 
-In the tables below, `DeltaG correction` is the free-energy correction added to the VASP electronic energy. For isolated molecules such as H2, H2O, O2, CO, or CO2, first run a molecular frequency calculation, then use VASPKIT task 502 to obtain temperature- and pressure-dependent thermodynamic corrections. For surface adsorbates such as `*OH`, `*O`, `*OOH`, or `*H`, run a slab frequency calculation with the slab atoms fixed and only the adsorbate/reacting atoms mobile, then use VASPKIT task 501 for the adsorbate vibrational free-energy correction. See `knowledge/thermochemistry-and-free-energy.md` for the thermodynamic bookkeeping and `tools/vaspkit/references/thermochemistry.md` for the VASPKIT 501/502 workflow.
+In the tables below, `DeltaG correction` is the free-energy correction added to the VASP electronic energy. For isolated molecules such as H2, H2O, O2, CO, or CO2, first run a molecular frequency calculation, then use VASPKIT task 502 to obtain temperature- and pressure-dependent thermodynamic corrections. For surface adsorbates such as `*OH`, `*O`, `*OOH`, or `*H`, run a slab frequency calculation with the slab atoms fixed and only the adsorbate/reacting atoms mobile, then use VASPKIT task 501 for the adsorbate vibrational free-energy correction. See `knowledge/thermochemistry-and-free-energy.md` for the thermodynamic bookkeeping and `references/vaspkit.md` for the VASPKIT 501/502 workflow.
 
 Do not apply gas-phase translational/rotational entropy to a bound adsorbate. Treat adsorbate translations/rotations as frustrated vibrations unless a deliberately different model is documented.
 
@@ -74,16 +74,17 @@ L0      = G_residual_slab + G_ion^0 - G_supported_slab
 
 when energies are in eV and `U0` is in V versus SHE. Do not change the plus sign based on whether the numerical value of `U0` is positive or negative. More complicated hydrolysis or complexation reactions require explicitly balanced reservoirs and are outside the bare-ion shortcut.
 
-Assemble the corrected intercepts in CSV and run the deterministic helper:
-
-```bash
-uv run tools/vasp/scripts/surface_pourbaix.py states.csv \
-  --reference SHE --ph-range 0 14 --potential-range -2.5 2.0 \
-  --water-window --audit 0,0 --audit 7,-0.5 \
-  --output-prefix pourbaix
-```
-
-The script writes an SVG, a pointwise phase-grid CSV, analytic equations for the boundaries observed on the grid, inactive-state warnings, and selected-point energy audits. For a dissolved row, either provide a preassembled `g0_eV=L0`, or leave it blank and provide `residual_g_eV`, `supported_g_eV`, `bulk_g_eV`, `standard_potential_V`, and `z`; the latter route makes the ion-reference sign auditable. The helper covers CHE `*O_mH_n` states and bare-ion dissolution. It does not balance reactions, generate missing surface configurations, or perform full aqueous speciation.
+Assemble the corrected intercepts in CSV (see `examples/surface-pourbaix-audit/states.csv`
+and `expected-output.md` for a concrete sign-audit ledger) and evaluate the lower envelope
+and analytic pairwise phase boundaries with a short Python script following the formulas
+in `knowledge/surface-pourbaix.md` (always reject non-finite `NaN`/`Inf` energies and
+verify `G(M^{z+}) = G(M_bulk) + z U^0` sign consistency). Record the phase-grid CSV,
+analytic boundary equations, inactive-state warnings, and selected-point energy audits;
+for dissolved rows, keep `residual_g_eV`, `supported_g_eV`, `bulk_g_eV`,
+`standard_potential_V`, and `z` explicit so the ion-reference sign stays auditable.
+This bare-ion route covers CHE `*O_mH_n` states and bare-ion dissolution only—it does not
+balance general hydrolysis reactions, generate missing surface configurations, or perform
+full aqueous speciation.
 
 ## `oer.xlsx`-style assembly
 
@@ -95,15 +96,15 @@ A representative OER assembly uses these references at 298.15 K:
 | H2O(l), via 0.035 bar vapor | 0.035 bar | -14.22 | -0.001 | -14.22 |
 | O2(g), back-calculated | 1 bar | not used | not used | -9.92 |
 
-Example surface/intermediate values:
+Example surface-species values and balanced OER reaction levels (`G_rel(U=0) = G_surf - G(*) - n_H2O * G(H2O) + n_H2 * G(H2)`, with `G_rel(U) = G_rel(0) - n_e * eU`; the three middle columns report **surface-species-only** energies, not total reaction-state energies including gas-phase species):
 
-| State | Electronic E (eV) | Correction (eV) | G_state (eV) | Relative level U=0 (eV) | Level at U=1.23 V (eV) |
-|---|---:|---:|---:|---:|---:|
-| `* + 2H2O` | -279.084060 | 0.000000 | -279.084060 | 0.000 | 0.000 |
-| `*OH + H2O + 1/2H2` | -289.200020 | 0.272014 | -288.928006 | 0.976 | -0.254 |
-| `*O + H2O + H2` | -283.839750 | 0.027952 | -283.811798 | 2.692 | 0.232 |
-| `*OOH + 3/2H2` | -293.671500 | 0.340296 | -293.331204 | 3.993 | 0.303 |
-| `* + O2 + 2H2` | -279.084060 | 0.000000 | -279.084060 | 4.920 | 0.000 |
+| Balanced reaction state | Surface species | E_surf (eV) | DeltaG_corr,surf (eV) | G_surf (eV) | Relative level U=0 (eV) | Level at U=1.23 V (eV) |
+|---|---|---:|---:|---:|---:|---:|
+| `* + 2H2O` | `*` | -279.084060 | 0.000000 | -279.084060 | 0.000 | 0.000 |
+| `*OH + H2O + 1/2H2` | `*OH` | -289.200020 | 0.272014 | -288.928006 | 0.976 | -0.254 |
+| `*O + H2O + H2` | `*O` | -283.839750 | 0.027952 | -283.811798 | 2.692 | 0.232 |
+| `*OOH + 3/2H2` | `*OOH` | -293.671500 | 0.340296 | -293.331204 | 3.993 | 0.303 |
+| `* + O2 + 2H2` | `*` | -279.084060 | 0.000000 | -279.084060 | 4.920 | 0.000 |
 
 The resulting U=0 OER steps are:
 
@@ -191,21 +192,21 @@ U_vs_SHE = -(Efermi + FERMI_SHIFT) - 4.44
 E_corr   = E_VASP + q*FERMI_SHIFT - q*(Efermi + FERMI_SHIFT)
 ```
 
-The last formula is the energy in the column used for quadratic fitting. Keep it in this explicit form so the sheet records both `Efermi` and `FERMI_SHIFT`; do not silently change signs when moving between scripts. Use either `TOTEN`, `F`, or `E0` consistently for `E_VASP` and state which one was used.
+The last formula is the energy in the column used for quadratic fitting. Keep it in this explicit form so the sheet records both `Efermi` and `FERMI_SHIFT`; do not silently change signs when moving between scripts. Prefer the consistent finite-smearing free energy `F`/`TOTEN` for `E_VASP` so the thermodynamic identity `dE_fixed/dq = mu_e` holds at the same smearing (the extrapolated `E0` need not satisfy that identity at finite smearing unless the zero-smearing limit is verified); state which energy was used.
 
-Fit the corrected energy against potential:
+Fit the Legendre-transformed corrected energy against potential:
 
 ```text
 E_corr(U) = a*U^2 + b*U + c
 ```
 
-or rewrite it as:
+In the constant-capacitance form, because `E_corr` is Legendre-transformed to fixed potential (`dE_corr/dU = -Q_electrode`, `d^2E_corr/dU^2 = -C < 0`), the parabola is **concave** (`a = -0.5*C < 0`, maximum near `U_PZC`):
 
 ```text
-E_corr(U) = 0.5*C*(U - U_PZC)^2 + E_PZC
+E_corr(U) = -0.5*C*(U - U_PZC)^2 + E_PZC
 ```
 
-For adsorption or reaction energies at constant potential, fit the clean surface and adsorbate state separately, evaluate both fitted curves at the same target `U`, and subtract the fitted energies. This is the role of the fitted adsorption-energy (`Dads`) columns.
+In the 5-row example table below, the quadratic fit is concave (`a ≈ -0.58 eV/V^2`, `C = -2a ≈ 1.16 e/V`), with its fitted vertex near `-0.15 V` (shifted slightly from the neutral `q = 0` row at `+0.1142 V`, reflecting non-constant capacitance or solvation/grid offsets). For adsorption or reaction energies at constant potential, fit the clean surface and adsorbate state separately, evaluate both fitted curves at the same target `U`, and subtract the fitted energies. This is the role of the fitted adsorption-energy (`Dads`) columns.
 
 Example row pattern from a fixed-charge scan, using `NELECT_PZC = 145.0` and `FERMI_SHIFT` near `0.2149 eV`:
 

@@ -31,7 +31,7 @@ ISMEAR/SIGMA/ENCUT/k-mesh: same as the relaxation
 Submit as a job array (`hpc-submit`); before writing the array script, read the
 target `~/.cluster-agents.md`. The displacement-directory → force-file mapping is
 provenance — never reorder by hand. A validated MLP backend (via ASE calculators)
-can replace DFT here (`mlp` skill).
+can replace DFT here (`knowledge/machine-learning-potentials.md`, `tools/deepmd/SKILL.md`, or `tools/lammps/SKILL.md`).
 
 ## 4. Collect forces, build force constants
 

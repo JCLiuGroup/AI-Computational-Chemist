@@ -111,9 +111,9 @@ Use this branch only after the target guide or a direct probe confirms that no
 scheduler is available. A scheduler, service manager, or site-provided batch mechanism
 always takes precedence over ad hoc background execution.
 
-Before launch, record the owner/lease (when `.research/` is active), exact workdir,
-validated launch command and environment, start time, expected outputs/checkpoints,
-stdout/stderr log paths, and the intended stop/recovery procedure. Then:
+Before launch, record the exact workdir, validated launch command and environment,
+start time, expected outputs/checkpoints, stdout/stderr log paths, and the intended
+stop/recovery procedure in project notes. Then:
 
 1. Open a persistent `rsess`/tmux session for a remote target, or use a local persistent
    session on the target.
@@ -123,18 +123,8 @@ stdout/stderr log paths, and the intended stop/recovery procedure. Then:
 3. On reconnect, verify the recorded PID **and** its command/workdir before acting; a
    reused PID or missing process is not permission to launch another copy.
 4. If the process is live, continue monitoring the log and checkpoints. If it exited,
-   inspect the log and run the engine parser before deciding whether recovery is
-   needed. If state is ambiguous, stop and reconcile rather than relaunch.
-
-When `.research/` is active, `.research/jobs/` remains reserved for the scheduler
-attempt contract. Represent a scheduler-free process with the claimed execution task
-plus a project-local process record registered as a `job-record` artifact: store the
-PID as its local `job_id`, and list the command, workdir, log, start time, lease, and
-checkpoints as provenance. While live it remains `draft` and the task remains
-`running`. After reconciliation, a clean process exit with expected files maps to task
-`completed` plus a `validated` process record; an explicit process failure maps to task
-`failed` while retaining a `validated` failure record; ambiguous identity maps to task
-`blocked` plus a `draft` record. Append the launch and reconciliation events.
+   inspect the log and engine outputs before deciding whether recovery is needed. If
+   state is ambiguous, stop and reconcile rather than relaunch.
 
 `nohup` provides neither resource allocation nor scientific validation. Do not use
 this path to run heavy work on a shared login node, and never leave an untracked
@@ -149,10 +139,10 @@ recording the termination.
 
 ## Remote workspace setup (once per campaign)
 
-0. Open a persistent remote session using the local bootstrap (connection command/alias), then read the MOTD and the remote `~/.cluster-agents.md` operating guide. Use the `rsess` skill (`rsess open <topic> <target>`) — it runs tmux on the remote, so state (cwd, loaded modules, venvs) survives across calls and connection drops, and `run` output is captured faithfully in per-command files. If rsess is not available, use whatever persistent-session tool the local bootstrap specifies; never rely on one-shot `ssh host cmd` which loses state between calls.
+0. Open a persistent remote session using the local bootstrap (connection command/alias), then read the MOTD and the remote `~/.cluster-agents.md` operating guide. Use `scripts/rsess` (`references/remote-sessions.md`, `scripts/rsess open <topic> <target>`) — it runs tmux on the remote, so state (cwd, loaded modules, venvs) survives across calls and connection drops, and `run` output is captured faithfully in per-command files. If rsess is not available, use whatever persistent-session tool the local bootstrap specifies; never rely on one-shot `ssh host cmd` which loses state between calls.
 1. Create the campaign directory tree on the remote.
-2. Copy the engine skills' preflight/parser scripts there via the configured transfer route.
-3. Ensure a modern Python per the remote `~/.cluster-agents.md` Python recipe (e.g. load conda/uv, or create an agent env and `pip/uv install` what the scripts need, when allowed). Never assume the system interpreter is recent. Repo helper scripts with third-party deps run via `uv run` (inline PEP 723) — but **compute nodes are usually offline**: point `UV_CACHE_DIR` at a shared filesystem and **warm each script's env once on the login node** (just run it once where there is connectivity — first use populates the cache), then jobs run with `uv run --offline` and fetch nothing. Without a warmed cache, a first-ever `uv run` inside a batch job on an air-gapped node will hang trying to reach the index. uv is preferred (point it at a PyPI mirror via `UV_DEFAULT_INDEX` if the default index is slow); as a fallback, prepare a **conda/mamba** env that has the deps and run the scripts with its `python` — use it when a package installs more reliably from conda-forge (ovito has its own channel) or uv/PyPI is blocked. Index/channel mirror URLs come from `~/.cluster-agents.md`.
+2. Transfer prepared inputs and any custom analysis scripts via the configured transfer route (`scp`/`rsync`).
+3. Ensure a modern Python per the remote `~/.cluster-agents.md` Python recipe (typically a site **conda/mamba** environment or venv with `ase`/`pymatgen`/`numpy`/`scipy`/`matplotlib` installed, or `pip install` into a user env when allowed). Never assume the system interpreter is recent. Remember that **compute nodes are usually offline**, so install or cache any needed packages on the login node before submitting batch jobs (if you optionally use `uv`, point `UV_CACHE_DIR` at a shared filesystem, warm the cache once on the login node, and run with `uv run --offline`). Index/channel mirror URLs come from `~/.cluster-agents.md`.
 4. Every stage then runs: stage inputs -> remote preflight script -> submit -> parse with the remote parser script.
 
 ## Watcher idiom (chaining stages without polling by hand)

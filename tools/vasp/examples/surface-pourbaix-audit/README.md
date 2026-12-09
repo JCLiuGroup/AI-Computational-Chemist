@@ -8,17 +8,6 @@ Runtime: less than 1 s on one CPU core.
 
 Verified: Python 3 standard-library implementation, 2026-08-31, local Linux x86_64 workstation. This is a deterministic software regression fixture, not a DFT calculation or a physically parameterized material model.
 
-Run from the repository root:
-
-```bash
-uv run tools/vasp/scripts/surface_pourbaix.py \
-  tools/vasp/examples/surface-pourbaix-audit/states.csv \
-  --reference SHE --ph-range 0,14 --potential-range=-2.5,2.0 \
-  --ph-points 57 --potential-points 91 --water-window \
-  --audit 0,0 --audit 7,-0.5 \
-  --output-prefix /tmp/surface-pourbaix-audit
-```
-
-The command writes `/tmp/surface-pourbaix-audit.svg` and `/tmp/surface-pourbaix-audit-grid.csv`.
+Use `states.csv` as a verification fixture for your own Pourbaix lower-envelope Python script (comparing calculated phase boundaries and pointwise `Ω(pH, U)` audits against `expected-output.md`).
 
 Adapt by replacing every synthetic intercept and dissolution-ledger value with values from one consistently normalized calculation set. Add all physically credible configurations and aqueous channels rather than treating this deliberately small fixture as a production phase inventory.

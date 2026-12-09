@@ -11,8 +11,8 @@
 #   * exit 0 ONLY on COMPLETED; non-zero on FAILED/TIMEOUT/CANCELLED/OOM/...
 #
 # A scheduler-terminal state is NOT scientific convergence. After this returns 0,
-# still gate on the engine parser (e.g. tools/vasp/scripts/parse_vasp.py: "reached
-# required accuracy") before consuming a CONTCAR/restart. See ../references/validation.md.
+# still inspect the engine's actual output (e.g., VASP OUTCAR "reached required
+# accuracy" and final forces) before consuming a CONTCAR/restart. See ../references/validation.md.
 #
 # Usage: wait_for_job.sh JOBID [--poll SECONDS] [--timeout SECONDS]
 #   --poll     seconds between checks (default 30)
@@ -67,7 +67,7 @@ while :; do
   # squeue cleanly reports the job is gone. Confirm the terminal state via sacct.
   case "$(sacct_state)" in
     COMPLETED)
-      echo "job $JOBID: COMPLETED (scheduler terminal state — NOT yet convergence; gate on the engine parser)"
+      echo "job $JOBID: COMPLETED (scheduler terminal state — NOT yet convergence; inspect the engine output)"
       exit 0 ;;
     FAILED|TIMEOUT|CANCELLED|OUT_OF_MEMORY|NODE_FAIL|BOOT_FAIL|DEADLINE|PREEMPTED|REVOKED)
       echo "wait_for_job.sh: job $JOBID ended non-successfully: $(sacct_state)" >&2

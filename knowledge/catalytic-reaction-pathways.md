@@ -143,7 +143,7 @@ Before TS submission:
 - confirm IS and FS use the same slab cell, atom ordering, constraints, charge/spin policy, and method fingerprint;
 - align adsorbates so the reaction coordinate is local and chemically sensible;
 - avoid atom index mismatches when adding/removing species by defining the elementary step consistently;
-- gate the IS/FS pair or NEB image set when the project uses `.research/`.
+- review the IS/FS pair and NEB image set geometrically before expensive submission.
 
 After TS optimization:
 
@@ -173,21 +173,17 @@ For surface intermediates and transition states, finite-difference frequencies c
 
 Corrections are optional only when the stated result is an electronic-energy path or a screening-level comparison. For publication-level free-energy claims, record the correction table, temperature, pressure, standard states, entropy treatment, and any neglected terms.
 
-## Multi-round workflow with `.research`
+## Iterative multi-round workflow
 
-Catalytic pathways are naturally iterative. In a structured project, represent this as task waves rather than one giant submission batch:
+Catalytic pathways are naturally iterative. Organize them in clear waves rather than one giant submission batch:
 
 ```text
-T_clean_relax -> accepted clean slab
-T_A_models -> A* candidate structures + structure_gate
-T_A_relax -> relaxed A* candidates + parser results
-T_A_select -> accepted A* path starting point
-T_B_models -> B* candidates generated from accepted A*
-T_B_relax -> relaxed B* candidates
-T_TS_AB -> TS/NEB between accepted A* and B* when needed
+clean slab relaxation -> candidate A* models (geometry check)
+  -> A* relaxation & selection -> B* candidates built from relaxed A*
+  -> B* relaxation -> TS/NEB between matched A* and B* when needed
 ```
 
-Use `structure-prep` for candidate construction, `research-orchestrator` gates for model review, engine skills for relaxation/static/frequency/TS jobs, `hpc-submit` for scheduler ownership, and `tools/report` or plotting scripts for the final path diagram.
+Use `structure-prep` for candidate construction and geometry review, engine skills for relaxation/static/frequency/TS jobs, `hpc-submit` for cluster submission and monitoring, and clean Python plotting scripts or `tools/report` for the final path diagram.
 
 Hard rule for execution: a candidate structure set should be reviewed before expensive submission. The first reactant adsorption and any co-adsorption branch may include multiple candidates, but downstream intermediates should be generated from accepted relaxed predecessors unless the pathway explicitly branches.
 

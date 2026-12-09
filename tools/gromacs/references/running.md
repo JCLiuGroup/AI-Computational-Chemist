@@ -32,10 +32,9 @@ Before running: read every warning; inspect the `grompp` summary, `mdout.mdp`, a
 
 ```bash
 gmx mdrun -deffnm em -v
-python tools/gromacs/scripts/parse_gromacs_log.py em.log --stage em
 ```
 
-Release gate:
+Check `em.log` for normal minimizer termination, final `Fmax` vs target, finite energies, and no severe clashes.
 
 - finite potential and forces;
 - minimizer reached the declared force criterion, or an unmet criterion is consciously accepted for a documented reason;

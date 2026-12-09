@@ -2,7 +2,7 @@
 
 > Covers: surface energies, chemical-potential-dependent surface stability, oxide surface phase diagrams, oxygen-coverage phase diagrams under an O2 atmosphere, adsorbate/transition-state vibrational frequencies and free-energy corrections, Wulff constructions.
 
-Tool-agnostic science and practice — the formalism, equations, and how to set up and read these calculations; the same physics applies whichever DFT code produces the energies. Starting points to adapt, not fixed rules. *How to run* the underlying calculations lives in the tool skills (`tools/vasp` for slabs/frequencies; `tools/vaspkit/references/thermochemistry.md` for VASPKIT correction menus).
+Tool-agnostic science and practice — the formalism, equations, and how to set up and read these calculations; the same physics applies whichever DFT code produces the energies. Starting points to adapt, not fixed rules. *How to run* the underlying calculations lives in the tool skills (`tools/vasp` for slabs/frequencies and `tools/vasp/references/vaspkit.md` for VASPKIT correction menus).
 
 ## Scope and dependencies
 
@@ -19,7 +19,7 @@ Required ingredients:
 
 ## Scripted free-energy evaluation guardrail
 
-When writing a script or notebook for `gamma(mu)`, `DeltaG_O`, `Phi(mu)`, or reaction free energies, do not start by parsing total energies alone. First build an explicit correction table and pass it into the script. For VASP-backed workflows, load the `vaspkit` skill and `tools/vaspkit/references/thermochemistry.md` before coding correction extraction.
+When writing a script or notebook for `gamma(mu)`, `DeltaG_O`, `Phi(mu)`, or reaction free energies, do not start by parsing total energies alone. First build an explicit correction table and pass it into the script. For VASP-backed workflows, load `tools/vasp/references/vaspkit.md` before coding correction extraction.
 
 Minimum correction inputs:
 
@@ -59,14 +59,14 @@ A representative Au surface-energy workflow follows this pattern: optimize bulk 
 
 ## Fixed-bottom slab correction
 
-If a slab model fixes the bottom layers and only relaxes the top surface, split the surface energy into cut and relaxation terms:
+If a slab model fixes the bottom layers and only relaxes the top surface—**and the unrelaxed top and bottom cleaved faces are symmetry-equivalent**—split the surface energy into cut and relaxation terms:
 
 ```text
 gamma = (E_slab_unrelaxed - n * E_bulk_unit) / (2 * A)
       + (E_slab_relaxed - E_slab_unrelaxed) / A
 ```
 
-This avoids pretending that the fixed bottom surface gained the same relaxation energy as the free top surface. The unrelaxed and relaxed slabs must have the same atom count, cell, termination, constraints, and electronic settings except for ionic relaxation.
+This avoids pretending that the fixed bottom surface gained the same relaxation energy as the free top surface. The unrelaxed and relaxed slabs must have the same atom count, cell, termination, constraints, and electronic settings except for ionic relaxation. If the unrelaxed top and bottom faces are inequivalent (e.g., polar or asymmetric oxide cuts), subtracting bulk/chemical-potential references still yields only the **sum** of the two inequivalent surface contributions—not an isolated top-surface energy; use equivalent terminations (symmetric slab) or determine the bottom-face contribution independently.
 
 ## Adsorption and coverage energies
 
@@ -292,9 +292,9 @@ The fix is a modeling decision, not a parameter tweak, and is an approval-gate i
 
 Thickness/coverage *convergence* (above) is a science question; *feasibility* is a separate planning decision that is easy to skip and then blow a compute budget on. Magnetic, +U oxide surfaces (hematite, magnetite, NiO, ceria) are the usual offenders — a (2×2) AFM+U slab campaign is multi-day, a (1×1) is hours. Before launching:
 
-- Decide what actually needs the big cell. A *binding-energy contrast* between two supports/sites is largely coverage-robust and can be settled in a small cell; an isolated-adsorbate property that must avoid adsorbate–image interaction (or a specific EXAFS coordination shell, e.g. no spurious M–M neighbor) needs the larger cell — size to the observable, not to habit.
+- Decide what actually needs the big cell. Small cells can be useful for preliminary screening of compact, nonpolar adsorbates on rigid surfaces, but binding-energy contrasts are **not** generally coverage-robust for dipolar/charged adsorbates, strong lateral repulsion, or reconstructing surfaces; isolated-adsorbate properties (or EXAFS-matched coordination without spurious M–M images) require a larger cell—size and test convergence for the actual observable.
 - Cost scales steeply with magnetic + U + exact-exchange and with k-points × bands × ions; a small high-symmetry cell to fix the magnetic ground state and settings first, then one production cell, beats a speculative large run.
-- Record the scoping choice and its justification in `workflow.md` (assumptions table) so a reviewer sees why the cell size is adequate for the claim.
+- Record the scoping choice and its justification in project notes so a reviewer sees why the cell size is adequate for the claim.
 
 ## Volatile metal-oxide reservoirs and atom trapping
 
@@ -390,7 +390,7 @@ mu_O(T,p_O2) = 1/2 * mu_O2(T,p_O2)
 Ways to obtain `Delta_mu`:
 
 - NIST-JANAF tables: preferred when reliable experimental thermochemistry is available and the reference state is clear.
-- VASPKIT gas thermochemistry, usually task 502: the local VASP-based helper route for gas calculations and pressure/temperature grids; load `tools/vaspkit/references/thermochemistry.md` for menus, validation, and provenance.
+- VASPKIT gas thermochemistry, usually task 502: the local VASP-based helper route for gas calculations and pressure/temperature grids; load `tools/vasp/references/vaspkit.md` for menus, validation, and provenance.
 - Gaussian frequency/thermochemistry: often used for gas molecules; record method and standard-state corrections.
 
 Reference consistency is the main risk. Do not mix a JANAF absolute chemical potential with a DFT energy expression unless the zero of energy and correction terms are explicitly reconciled.
@@ -449,7 +449,7 @@ G_state(T,p) = E_DFT + G_corr_adsorbates_or_gas(T,p)
 Surface adsorbates:
 
 - Use VASP frequencies with fixed slab atoms when the correction is for an adsorbate or TS on a surface.
-- VASPKIT task 501 is the local helper route for harmonic thermochemistry from the frequency output for adsorbate-like systems; use `tools/vaspkit/references/thermochemistry.md` for the exact menu path and output checks.
+- VASPKIT task 501 is the local helper route for harmonic thermochemistry from the frequency output for adsorbate-like systems; use `tools/vasp/references/vaspkit.md` for the exact menu path and output checks.
 - For adsorbed species, translational and rotational gas-like entropy is usually suppressed; treat active modes as vibrations.
 - Do not add an `nRT` gas enthalpy term to adsorbed species unless the chosen thermochemical model explicitly requires it.
 
@@ -507,7 +507,7 @@ When extracting energies, use the final OSZICAR `E0` consistently. Preserve the 
 - Bulk and slab calculations converged and use compatible settings.
 - Surface area `A` computed from the actual final slab cell vectors in the surface plane.
 - Atom/formula counts match the chosen formula exactly.
-- Fixed-bottom slabs use the cut-plus-relaxation formula, not the symmetric-slab formula.
+- Fixed-bottom slabs use the cut-plus-relaxation formula (when unrelaxed top/bottom faces are equivalent), not the symmetric-slab formula; inequivalent cuts cannot isolate one face from a single slab alone.
 - Chemical-potential bounds are shown on any phase diagram.
 - Single-atom/defect stability diagrams state the support reference, metal reservoir, `DeltaN` signs, and whether the y-axis is per cell, per metal atom, or per surface area.
 - Gas chemical potentials include temperature and pressure corrections, or the omission is justified.

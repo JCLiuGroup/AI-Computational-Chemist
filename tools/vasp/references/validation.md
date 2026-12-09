@@ -2,47 +2,31 @@
 
 > Load this when: about to submit a run (preflight) or judging whether a finished run is usable (post-run).
 
-## Preflight (mandatory before submission)
+## Preflight (check before submission)
 
-Run `uv run scripts/check_inputs.py RUNDIR`. It verifies:
+Before submitting a VASP job, verify (directly or via a short Python/shell check):
 
-- POSCAR species order == POTCAR order (the silent killer of VASP results)
-- MAGMOM length == atom count; LDAUL/LDAUU/LDAUJ lengths == species count; LMAXMIX present with +U
-- KPOINTS exists or KSPACING set; ENCUT explicit; KSPACING is not silently too dense
-  or smoke-test coarse for the declared task; explicit slab KPOINTS obey the local
-  routine default of `k_c = 1` and one in-plane k-point for each in-plane vector
-  `>= 13 Å`
-- `ISMEAR=-5` not combined with relaxation; ISIF=3 with low ENCUT flagged
-- CPU-like production relax/static jobs should use local default `NPAR=4`; missing
-  `NPAR`, defaulting to `NCORE=4`, or using a non-default `NPAR` without a benchmark
-  rationale gets a performance warning. GPU/OpenACC jobs omit `NPAR`/`NCORE` by
-  default; frequency jobs avoid untested parallel knobs.
+- POSCAR uses VASP 5 format (explicit species line), POSCAR species order == POTCAR `TITEL` order (the silent killer of VASP results), and POSCAR coordinate line count matches total atom count.
+- `MAGMOM` length == atom count (collinear `ISPIN=2`) or `3 × atom count` (noncollinear / SOC); `LDAUL`/`LDAUU`/`LDAUJ` lengths == species count; `LMAXMIX` present with +U or spin-polarized d/f elements (`4` for d, `6` for f — omitting it silently affects on-site moments and total energy).
+- `KPOINTS` exists or `KSPACING` is set—avoid leaving both active unintentionally. `ENCUT` is explicit (never rely on element-dependent POTCAR `ENMAX`). Verify actual k-mesh convergence on the target observable (metals `KSPACING ≈ 0.15–0.20 Å⁻¹`, insulators `≈ 0.25–0.30 Å⁻¹`). For slabs/molecules with vacuum, confirm the vacuum direction is along `c` (not `a` or `b`) and has `k_c = 1`—avoid blind `KSPACING` on slabs without checking the resulting k-mesh along vacuum, and do not force Γ-only on small (~10–13 Å) metallic slabs. When Γ-only is intentional, use a Γ-centered mesh and `vasp_gam` where compatible (not SOC/noncollinear).
+- `ISYM=0` for slabs, surfaces, adsorbates, interfaces, and asymmetric 2D cells with large vacuum (avoids symmetry-detection failures and unintended constraints).
+- `ISMEAR=-5` not combined with relaxation (`NSW>0`); `ISIF=3` with low `ENCUT` (`< 1.3 × ENMAX`) or slab vacuum avoided; never set `NGX`/`NGY`/`NGZ` (or `NGXF`/`NGYF`/`NGZF`) to `0` (`0` sets a zero FFT grid rather than the default).
+- Parallel layout (`NPAR`/`NCORE`/`KPAR`) follows the cluster guide (`~/.cluster-agents.md`): do not set both `NPAR` and `NCORE`, omit CPU `NPAR`/`NCORE` on GPU/OpenACC builds unless site-documented, and omit untested `NPAR`/`NCORE` on `IBRION=5/6` finite-difference frequency runs.
+- When extending or comparing against existing user runs, preserve the user's reference `INCAR`, `KPOINTS`, `POTCAR` variants, and fixed-layer flags unless a deliberate deviation is requested and documented.
 
-For production HPC inputs, prefer:
-
-```bash
-uv run scripts/check_inputs.py --strict-performance RUNDIR
-```
-
-This turns performance warnings such as an excessively dense `KSPACING`, a large-slab
-`2 2 1` mesh where `1 1 1`/`vasp_gam` is the local routine default for compatible
-Gamma-only jobs, or a missing CPU parallel-layout record into a failed preflight. Use
-the non-strict form only when the warning has been reviewed and the reason is recorded
-in the engine-input-set or method fingerprint.
-
-For a new executable, queue template, module, POTCAR location, or script-generated input family, a **smoke test is optional but useful** before committing real walltime. It is an environment/input-start check only: very short walltime, cheap k-mesh, usually `NSW=0`, and sometimes `NELM=5`. A NELM-limited smoke test is expected to be electronically unconverged, so parse it with `uv run scripts/parse_vasp.py RUNDIR --smoke` and never use its energy, force, charge, or magnetization as evidence. Do not run a separate smoke test for every near-identical generated job once the shared template and executable have been checked. For hard magnetic, +U, redox-active, metallic-slab, or adsorbate-on-oxide systems, do not let smoke-test economy leak into production inputs: production/pre-production SCF headroom of `NELM=200-300` is normal when justified.
+For a new executable, queue template, module, POTCAR location, or script-generated input family, a **smoke test is optional but useful** before committing real walltime. It is an environment/input-start check only: very short walltime, cheap k-mesh, usually `NSW=0`, and sometimes `NELM=5`. A NELM-limited smoke test is expected to be electronically unconverged—never use its energy, force, charge, or magnetization as evidence. Do not run a separate smoke test for every near-identical generated job once the shared template and executable have been checked. For hard magnetic, +U, redox-active, metallic-slab, or adsorbate-on-oxide systems, do not let smoke-test economy leak into production inputs: production/pre-production SCF headroom of `NELM=200-300` is normal when justified.
 
 Selective dynamics: if the slab is supposed to have fixed layers, open POSCAR and confirm the `F F F` flags survived structure handling — they are easy to lose in conversions.
 
 ## Post-run
 
-Run `uv run scripts/parse_vasp.py RUNDIR` — exits 0 only for a finished, converged run; reports energy, max force, magnetization, and known error strings. (`uv run` guarantees a modern interpreter; the cluster's system python may be too old.) For a fixed-bottom slab, add `--free-only`: it reads the CONTCAR/POSCAR selective-dynamics flags and reports the max force over the *unconstrained* atoms only — the frozen bottom otherwise dominates and a converged minimum can look unconverged.
+Inspect `OUTCAR`, `OSZICAR`, and `CONTCAR` directly (or with a short Python script): check for the `General timing and accounting` footer, known error strings (`errors.md`), SCF iteration counts vs `NELM`, final `E0` (`energy(sigma->0)`), per-atom force norms over **unconstrained axes only** (masking `F` flags in selective dynamics so frozen bottom atoms do not distort max force), converged site-projected magnetic moments, and `reached required accuracy` for relaxations (do not expect `reached required accuracy` for AIMD `IBRION=0` or frequency runs `IBRION=5–8`).
 
 Hard rules:
 
 - A static calculation whose final SCF hits `NELM` is unconverged. For relaxations, the final ionic step must be electronically converged; repeated `NELM` hits are a failed trajectory. An isolated early `NELM` hit can be treated as a warning if later steps and the final step converge, but record it and consider restarting from the converged geometry with more SCF headroom.
 - `reached required accuracy` is the only acceptable end state for a relaxation; ending at NSW is not convergence.
-- Check the converged magnetization against the initialization — a known magnet at ~0 μB means a wrong local minimum (see errors.md).
+- Check converged **site-projected moments** (not only the total cell magnetization) against the initialization — a compensated antiferromagnet legitimately has ~0 μB total moment while retaining large local moments, whereas an unexpected collapse of local site moments or loss of spin ordering signals a wrong local minimum (see `errors.md` and `knowledge/hubbard-u-and-magnetism.md`).
 - "Finished" ≠ converged ≠ scientifically valid. Energies from unconverged runs must never enter reaction energetics.
 
 ## Per-task convergence criteria
@@ -63,7 +47,7 @@ Hard rules:
 
 Default stays: force below `|EDIFFG|` on all free atoms. A weakly-bound or physisorbed adsorbate (a methyl/hydroxyl rotor, a tilting H₂O, a floppy chain) can keep a residual force on its own soft modes long after the *binding* is converged and the energy is stationary. Accepting that as "converged" is legitimate **only under ALL** of these, and **only with the caveat carried into the deliverable**:
 
-1. **The residual is on the adsorbate's soft modes** — a rotation / translation / floppy dihedral of the weakly-bound fragment — **not** on the binding coordinate (the adsorbate–surface bond) and **not** on any slab/substrate atom. Check per-atom forces (`parse_vasp.py`); if the binding atom or a slab atom is above `|EDIFFG|`, it is **not** converged. And the residual itself must be **small** — within a small multiple of `|EDIFFG|`: a soft mode is a small lingering force, not any large force that happens to land on the adsorbate, and a residual several times `|EDIFFG|` is unconverged no matter where it sits.
+1. **The residual is on the adsorbate's soft modes** — a rotation / translation / floppy dihedral of the weakly-bound fragment — **not** on the binding coordinate (the adsorbate–surface bond) and **not** on any slab/substrate atom. Check per-atom forces in `OUTCAR`; if the binding atom or a slab atom is above `|EDIFFG|`, it is **not** converged. And the residual itself must be **small** — within a small multiple of `|EDIFFG|`: a soft mode is a small lingering force, not any large force that happens to land on the adsorbate, and a residual several times `|EDIFFG|` is unconverged no matter where it sits.
 2. **The energy is genuinely stationary, not still descending.** Require dE < ~1 meV/step over the last several steps **and** that those steps are *not monotonically decreasing* — a slow monotonic descent is an unfinished relaxation masquerading as a plateau. If it's still drifting one way, keep relaxing.
 3. **Disclose it, and the caveat travels into the deliverable.** Report it as "energy-converged; residual ~X eV/Å on the adsorbate soft modes" in the report/SI, not just working notes. Never strip the caveat from the final document, and never present such a number as fully force-converged.
 
@@ -90,6 +74,8 @@ For AIMD, "finished" only means the requested number of MD steps ended. Inspect 
 ## Parsing traps
 
 - The first `volume of cell` line in OUTCAR is the **primitive** cell VASP detected, not your input cell — for body-centered lattices it is half your conventional volume. Compare volumes only between like lines (last-vs-last across runs).
+- Quote `E0` (`energy(sigma->0)`), not `TOTEN` (free energy `E - TS`), for 0 K energies, and check `|T*S| / N_atoms` (< ~1–2 meV/atom for metals).
+- Never assume an overwritten trajectory wrapper file (e.g., an ASE `.traj` reopened in write mode after a restart) still contains earlier ionic/MD steps; preserve each restart segment in its own directory or verify frame counts against the full sequence of `OUTCAR`s.
 
 ## Provenance to preserve
 

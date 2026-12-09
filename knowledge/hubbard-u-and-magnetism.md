@@ -45,8 +45,4 @@ DFT often relaxes spin to a *local* minimum, and the initial guess decides which
 | Mn³⁺ (d⁴) | 4.0 | | nonmagnetic | 0.0 (or a small generic kick) |
 | Cr³⁺ (d³) | 3.0 | | | |
 
-Practice: compare converged moments against the initialization — if a known magnet collapses to
-~0 μB, re-run from high-spin or from a converged magnetic charge density. For antiferromagnetic
-orderings, set explicit ± patterns per sublattice and verify the final ordering survived. **Report
-converged moments, not initial guesses.** When magnetism is not the point, a simple ferromagnetic
-initialization is often more robust than a fragile complex order — but still check the final state.
+Practice: compare converged **site-projected moments** (not only the total cell magnetization) against the initialization. High-spin or ferromagnetic initialization is a starting guess, not a ground-state magnetic search. For antiferromagnetic (AFM) orderings, zero total cell magnetization is completely compatible with large local atomic moments—set explicit ± patterns per sublattice and verify the final site moments and relative energies against alternative spin orderings. **Report converged site and total moments, not initial guesses.** When magnetism is not central, a simple ferromagnetic initialization can be a practical starting point, but still check whether the converged state is physically sensible and low-energy.

@@ -10,8 +10,8 @@ A typical system topology is assembled from includes:
 
 ```text
 #include "<forcefield>.ff/forcefield.itp"
+#include "ligand_atomtypes.itp"   ; parameter-level directives MUST precede ALL [ moleculetype ] blocks
 #include "protein_chain_A.itp"
-#include "ligand_atomtypes.itp"   ; if needed, before ligand atoms use them
 #include "ligand.itp"
 #include "<forcefield>.ff/<water>.itp"
 #include "<forcefield>.ff/ions.itp"
@@ -134,7 +134,7 @@ Treat mixing as a scientific parameterization project, not file concatenation. A
 
 A compatible small-molecule extension designed for a parent family is different from arbitrary mixing. Even then, follow the extension's documented integration order and compatibility rules.
 
-## Topology release gate
+## Topology readiness
 
 Before dynamics, require:
 

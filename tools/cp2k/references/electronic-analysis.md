@@ -8,7 +8,7 @@ Each task below is an operation recipe from a converged ground-state calculation
 
 Before any electronic analysis:
 
-- SCF is converged and the output passes `uv run scripts/parse_cp2k.py`.
+- SCF is converged and `output.out` passes the post-run checks in `references/validation.md`.
 - Functional, dispersion, basis, potential, grid, k-policy, charge, spin, U/hybrid, and smearing are recorded.
 - Empty-state policy is explicit: `&SCF ADDED_MOS` + diagonalization or a version-supported post-SCF empty-state path.
 - Energy zero is chosen: Fermi level, HOCO/VBM, vacuum level, deep reference, or user-defined shift.
@@ -207,7 +207,7 @@ Operational rules:
 - Treat Mulliken/Lowdin populations as basis-dependent diagnostics, not formal oxidation states.
 - For magnetic/oxidation-state claims, combine charge populations with spin density, local moments, DFT+U occupations, PDOS, and structure.
 - For periodic bond order / overlap population analysis, Multiwfn can post-process suitable CP2K Molden files when cell and valence metadata are present.
-- For pairwise bond-strength conclusions, use the `lobster` skill when a LOBSTER projection is the chosen method, or document the Multiwfn bond-order method if using it directly.
+- For pairwise bond-strength conclusions, use `tools/vasp/references/lobster.md` / `knowledge/bonding-analysis.md` when a LOBSTER projection is the chosen method, or document the Multiwfn bond-order method (`tools/gaussian/references/postprocessing-multiwfn.md`) if using it directly.
 
 ## d-band center and orbital descriptors
 

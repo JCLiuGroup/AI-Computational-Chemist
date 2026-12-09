@@ -1,110 +1,48 @@
-# GROMACS System Preparation
+# GROMACS System Preparation (Biomolecules, Ligands, Liquids, Interfaces & Membranes)
 
-> Load this when: turning molecular structures into a solvated/ionized GROMACS system, including proteins, nucleic acids, ligands, mixtures, interfaces, membranes and simple nanomaterials.
+> Load this when: turning structures into a solvated/ionized GROMACS system across biomolecules, protein–ligand complexes, bulk liquids/mixtures, interfaces, or lipid membranes. Topology directive rules (`[ defaults ]`, `[ atomtypes ]` include order) live in `references/topology-and-force-fields.md`.
 
-## Decide the model first
+## 1. Intake & Standard Biomolecular Route (`pdb2gmx`)
 
-Before running a converter, record:
-
-- biological assembly, chain set, model number, alternate locations, crystallographic waters/ions/ligands to retain;
-- missing residues/atoms and whether they are rebuilt, capped or deliberately absent;
-- protonation/tautomer states, termini, disulfides, metal coordination and covalent cofactors;
-- composition, concentration, phase/interface geometry, temperature and pressure;
-- periodicity and the observable that sets the minimum system size.
-
-A syntactically valid PDB is not necessarily a chemically complete simulation model. Preserve the unedited source and write derived structures to new files.
-
-## Standard biomolecular route
+A syntactically valid PDB is not automatically a chemically complete model. Before converting, resolve and record: biological assembly/chains, missing residues/atoms, alternate locations, retained crystallographic waters/ions, protonation/histidine tautomers (e.g. PROPKA/H++/PDB2PQR evidence), termini, and disulfides. Preserve source PDBs untouched.
 
 ```bash
-# Generate biomolecular topology; choose force field/water interactively or from a reproduced protocol.
-gmx pdb2gmx -f input.pdb -o processed.gro -p topol.top -i posre.itp
-
-# Choose a box suitable for the solute-image separation and observable.
+gmx pdb2gmx -f clean.pdb -o processed.gro -p topol.top -i posre.itp -water tip3p
 gmx editconf -f processed.gro -o boxed.gro -bt dodecahedron -d <edge_distance_nm>
-
-# Add force-field-compatible water.
 gmx solvate -cp boxed.gro -cs spc216.gro -o solvated.gro -p topol.top
-
-# Build a temporary run input so genion can replace complete solvent molecules.
 gmx grompp -f ions.mdp -c solvated.gro -p topol.top -o ions.tpr -po ions-mdout.mdp -pp ions-processed.top
 gmx genion -s ions.tpr -o ionized.gro -p topol.top -pname <CATION> -nname <ANION> -neutral -conc <MOLARITY>
 ```
 
-During `genion`, select a solvent group containing complete replaceable molecules. Re-run topology/count preflight after ion insertion.
+- Use `-ignh` only when input hydrogens should be regenerated; use `-ter` / `-inter` when explicit termini/protonation selections are needed, and record all interactive selections and reported net charge.
+- **Nucleic acids:** sensitive to cation/salt model, water model, and force field; equilibrate with staged restraints and record strand/termini definitions.
+- **Index groups (`gmx make_ndx`):** keep temperature-coupling groups physically meaningful and non-overlapping (avoid tiny isolated groups); use separate fit vs measurement groups during analysis (e.g. fit backbone, measure ligand RMSD).
 
-## `pdb2gmx` decisions to record
+## 2. Ligands, Cofactors & Non-Standard Residues
 
-- selected force-field directory and water model;
-- N/C termini for every chain;
-- histidine and other ambiguous protonation states;
-- automatically detected special bonds, especially disulfides;
-- ignored/renamed atoms or residues;
-- total charge reported by the generated topology.
+`pdb2gmx` is a residue-template converter, **not** a small-molecule parameterizer. Choose a parameterization route strictly compatible with the host force field (never mix AMBER/CHARMM/GROMOS/OPLS 1-4 rules or water/ion sets):
 
-Use `-ignh` only when existing hydrogens are not trusted and `pdb2gmx` should regenerate them. Use `-ter` when chain termini require explicit choices. For non-standard residues, add a documented project-local residue definition or parameterize separately; do not silently edit a shared installation.
+| Route | Host FF family | Watch-outs |
+|---|---|---|
+| GAFF/GAFF2 (AmberTools / Antechamber / ACPYPE) | AMBER | Record charge method (RESP vs AM1-BCC), net charge, GAFF version |
+| CGenFF / CHARMM-GUI / ParamChem | CHARMM | Inspect penalty scores—high penalties require validation or QM dihedral/charge fitting |
+| ATB / GROMOS or OPLS routes | GROMOS / OPLS | Match water/ion/1-4 conventions strictly |
 
-## Ligands and cofactors
+**Merging a ligand into `topol.top`:**
+1. Verify bond order, protonation, stereochemistry, net charge, and atom order against the `.itp` (converters can reorder atoms).
+2. Include any new **`[ atomtypes ]` immediately after the parent force field and BEFORE ALL `[ moleculetype ]` blocks**, then `#include "ligand.itp"` before `[ system ]`, and append coordinates in the **exact molecule-block order** listed in `[ molecules ]`.
+3. Generate ligand restraints (`gmx genrestr -f ligand.gro -n ligand.ndx -o posre_ligand.itp`) and `#include` inside the ligand `[ moleculetype ]` under `#ifdef POSRES_LIGAND`.
+4. Metal centers, covalent inhibitors, and redox cofactors are scientific choices—do not patch them with ad hoc LJ + arbitrary bonds.
 
-`pdb2gmx` is a residue-template builder, not a universal small-molecule parameterizer. For every non-standard molecule:
+## 3. Bulk Liquids, Mixtures & Interfaces
 
-1. establish intended bond order, protonation, stereochemistry, net charge and multiplicity;
-2. choose a parameterization route compatible with the host force field;
-3. inspect atom types, charges, missing bonded terms, impropers and total charge;
-4. include any new `[ atomtypes ]` before the molecule definition using them;
-5. append coordinates in the same molecule-block order used in `[ molecules ]`;
-6. generate molecule-local restraints if equilibration restrains the ligand.
+- **`gmx insert-molecules`** alters coordinates only—verify molecule-block order and update `[ molecules ]` explicitly.
+- **Packmol unit trap:** Packmol uses **Å**, whereas GROMACS `.gro` uses **nm** (10× factor). Convert once, check box dimensions numerically, and preserve exact `[ molecules ]` order.
+- **Liquid/vapor or solid/liquid slabs:** never apply isotropic pressure coupling across a vacuum direction (use NVT or appropriate directional coupling); center on the slab before `gmx density -s md.tpr -f centered.xtc -d Z -sl 200`, and disclose whether profiles average one or two interfaces. Treat ad hoc classical LJ nanomaterial surfaces as exploratory; use `lammps`, `vasp`, or `cp2k` for many-body metals, charge transfer, or reactive surfaces.
 
-```bash
-gmx genrestr -f ligand.gro -n ligand.ndx -o posre_ligand.itp
-```
+## 4. Lipid Membranes & MARTINI Coarse-Grained Models
 
-Place the restraint include inside the ligand molecule topology, guarded by a macro such as `POSRES_LIGAND`.
-
-## Mixtures, droplets, interfaces and membranes
-
-`gmx insert-molecules` changes coordinates only; it does not create force-field parameters or update `[ molecules ]` for you unless the relevant topology step is explicit.
-
-```bash
-gmx insert-molecules -f host_box.gro -ci solute.gro -nmol <N> -try <ATTEMPTS> -o mixed.gro
-```
-
-Packmol is useful for mixed solvents, liquid-liquid interfaces, droplets, shells and oriented layers. Its common coordinate unit is angstrom, whereas GROMACS `.gro` coordinates are nm. After packing, convert once, verify the box numerically, preserve molecule blocks in a known order, and write `[ molecules ]` in that order.
-
-For membranes, put the bilayer in the `xy` plane with the normal along `z`, remove waters trapped in the hydrophobic core as complete molecules, and use semi-isotropic pressure coupling unless the source protocol specifies otherwise. Mixed membranes require substantially longer lateral equilibration than a small soluble protein.
-
-For vacuum/interface systems, do not use ordinary isotropic pressure coupling along a vacuum direction. Verify slab/droplet separation from periodic images and treat long-range electrostatics/dispersion as part of the scientific model.
-
-## Index groups and restraints
-
-```bash
-gmx make_ndx -f ionized.gro -o index.ndx
-```
-
-Groups are used for analysis, coupling, freezing, restraints, pulling and selections. Prefer physically meaningful, non-overlapping temperature groups; do not create one tiny heat bath per ion or molecule.
-
-Position restraints, constraints and freezing are different:
-
-- **constraint**: removes a bonded degree of freedom and affects the timestep/integrator;
-- **position restraint**: adds a bias relative to reference coordinates;
-- **freeze group**: removes specified Cartesian motion and can complicate pressure/virial interpretation.
-
-Record the restraint schedule and the reference-coordinate file passed to `grompp -r`.
-
-## Carbon materials and simple networks
-
-`gmx x2top` can infer connectivity only when a suitable `.n2t` mapping and neighbor geometry exist. It is appropriate for simple well-defined networks, not a general force-field generator.
-
-```bash
-# Finite object: prevent accidental bonding across PBC.
-gmx x2top -f finite_cnt.gro -o cnt.top -ff select -nopbc -name CNT
-
-# Periodic sheet: omit -nopbc only when the box exactly matches the lattice repeat.
-gmx x2top -f periodic_sheet.gro -o sheet.top -ff select -name SHEET
-```
-
-Inspect every generated bond and atom type. A periodic sheet with a mismatched cell can acquire seams or missing cross-boundary bonds.
-
-## Handoff checklist
-
-Deliver: source structure, cleaned structure, final coordinate file, `topol.top` and every included `.itp`, index/restraint files, force-field and parameter provenance, build commands, molecule counts, net charge, box vectors and unresolved assumptions.
+- Align the bilayer normal along **`z`**, center the membrane with sufficient hydration/salt to avoid periodic-image interactions, and **remove any waters/ions trapped inside the hydrophobic core** as complete molecules before production.
+- **Pressure coupling:** use **`pcoupltype = semiisotropic`** (`ref-p = 1.0 1.0`, `compressibility = 4.5e-5 4.5e-5` as starting form; follow FF/CHARMM-GUI recommendations, avoiding Berendsen in production).
+- **Equilibration & checks:** mixed/asymmetric membranes and embedded membrane proteins need long equilibration—verify plateau in area per lipid (`Lx * Ly / N_leaflet`, stating leaflet handling), bilayer thickness (`gmx density -d Z`), protein tilt/depth, and zero leaflet collapse before production analysis (`gmx msd -lateral z` on `-pbc nojump` for lateral diffusion; `gmx order` for tail order).
+- **MARTINI / CG:** uses larger timesteps, elastic networks, and scaled kinetics—never compare CG timescales directly to all-atom kinetics without stating the scaling convention and limitations.
